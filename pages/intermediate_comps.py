@@ -619,14 +619,7 @@ try:
     import json
     import os
     # Load existing
-    state_file = "data/valuation_state.json"
-    os.makedirs("data", exist_ok=True)
-    
-    if os.path.exists(state_file):
-        with open(state_file, "r") as f:
-            state = json.load(f)
-    else:
-        state = {}
+    state = st.session_state.setdefault("valuation_state", {})
     
     # Find min and max from valuations
     all_values = []
@@ -635,9 +628,6 @@ try:
     
     state["comps_low"] = min(all_values)
     state["comps_high"] = max(all_values)
-    
-    with open(state_file, "w") as f:
-        json.dump(state, f, indent=2)
 except Exception as e:
     pass
 

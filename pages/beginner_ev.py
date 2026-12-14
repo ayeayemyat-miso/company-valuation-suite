@@ -476,9 +476,7 @@ if price_data is not None and not price_data.empty:
         save_data["ev_52wk_high"] = float(high_ev)
         save_data["current_ev"] = float(current_ev)
         
-        os.makedirs("data", exist_ok=True)
-        with open("data/valuation_state.json", "w") as f:
-            json.dump(save_data, f, indent=2)
+        st.session_state["valuation_state"] = {**st.session_state.get("valuation_state", {}), **save_data}
     except Exception as e:
         pass
 

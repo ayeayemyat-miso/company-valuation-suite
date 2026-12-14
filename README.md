@@ -1,13 +1,12 @@
 [![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.56.0-red.svg)](https://streamlit.io/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-app-red.svg)](https://streamlit.io/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Pandas](https://img.shields.io/badge/Pandas-2.1.3-yellow.svg)](https://pandas.pydata.org/)
-[![Plotly](https://img.shields.io/badge/Plotly-5.24.1-orange.svg)](https://plotly.com/)
-[![Code style](https://img.shields.io/badge/Code%20Style-PEP%208-brightgreen.svg)](https://www.python.org/dev/peps/pep-0008/)
 
 # 📊 Valuation Suite - Complete Company Valuation Toolkit
 
-A professional, interactive valuation dashboard built with Python and Streamlit. Perform Enterprise Value (EV), Comparable Company Analysis (Comps), and Discounted Cash Flow (DCF) valuations for any public company.
+An interactive valuation tool built with Python and Streamlit. Pick a listed company: its financials load automatically, every assumption is editable and explained, and the app produces a driver-based DCF, peer multiples and a per-share football field against the current share price.
+
+The calculation engine is separate from the UI and covered by unit tests, including a "golden" test that reproduces a reference Excel DCF model to six decimal places.
 
 ## 🚀 Live Demo
 
@@ -16,6 +15,20 @@ A professional, interactive valuation dashboard built with Python and Streamlit.
 > Hosted on Streamlit Community Cloud. If the app has been idle, click "Yes, get this app back up!" and wait about 30 seconds.
 
 ## 📋 Features
+
+### ⭐ Company Valuation (any listed company)
+- **Auto-loaded data:** 4 years of income statement, cash flow and balance sheet items, price, shares, beta and analyst revenue consensus (Yahoo Finance via yfinance). Missing items are flagged, not hidden.
+- **Saved snapshots** of six example companies (Tesla, Apple, Microsoft, CRH, Ryanair, Kerry Group) so the demo works even when Yahoo Finance rate-limits the server.
+- **Driver-based forecast:** revenue growth (consensus for years 1-2, then a fade to terminal growth), EBIT margin path, tax rate, D&A, CapEx and working-capital investment. Each default shows where it came from.
+- **WACC from data:** risk-free rate from FRED (US 10Y Treasury) or the ECB (euro area AAA 10Y), CAPM cost of equity, cost of debt from interest expense / debt, market-value weights.
+- **DCF:** mid-year convention option, perpetuity-growth terminal value, implied exit EV/EBITDA, terminal value share of EV, WACC x growth sensitivity table.
+- **Comps:** peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
+- **Football field on a per-share basis:** DCF, comps, 52-week range and analyst targets against the current price.
+- **Guardrails:** warnings for growth above GDP or WACC, a terminal value above 75% of EV, non-positive final FCF, and banks/insurers (where an FCFF DCF is not appropriate).
+- Currency handling: values are shown in the trading currency; statements in another currency are converted at spot FX.
+
+### 📚 Step-by-step tools (Tesla FY2023 case study)
+The pages below walk through each method with the formulas and numbers shown. Their default inputs are a Tesla case-study model from Excel.
 
 ### 1️⃣ Beginner: Enterprise Value & Multiples
 - Calculate Enterprise Value (EV) using: `EV = Market Cap + Debt - Cash`
@@ -45,7 +58,7 @@ A professional, interactive valuation dashboard built with Python and Streamlit.
 - Combine all three valuation methods
 - Visualize valuation ranges
 - Automatic interpretation and verdict
-- Save and load results across dashboards
+- Results are kept per browser session, so visitors never overwrite each other's numbers
 
 ### 5️⃣ User Guide
 - Step-by-step data sourcing instructions
@@ -86,6 +99,33 @@ pip install -r requirements.txt
 ```bash
 streamlit run master_launcher.py
 ```
+
+## 🧪 Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+`tests/test_dcf_tesla_excel.py` checks the engine against the reference Excel model: unlevered FCF for each year, value per share ($132.86) and 16 cells of the WACC x growth data table.
+
+## 🗂️ Project structure
+
+```
+valuation/            calculation engine (no Streamlit): dcf, drivers, comps, defaults, checks, data, market
+pages/                Streamlit pages (company_valuation.py is the main tool)
+tests/                unit tests
+scripts/              build_snapshots.py refreshes the saved example data
+data/snapshots/       saved company data (JSON)
+```
+
+Refresh the example data: `python -m scripts.build_snapshots`
+
+## 📡 Data sources
+
+- Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) (unofficial; field names can change and requests may be rate-limited)
+- [FRED](https://fred.stlouisfed.org/series/DGS10) series DGS10, US 10-year Treasury yield
+- [ECB](https://data.ecb.europa.eu/) euro area AAA government bond 10-year yield
 
 ## ⚠️ Disclaimer
 

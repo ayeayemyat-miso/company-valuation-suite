@@ -1007,14 +1007,7 @@ st.markdown(f"""
 
 # Save DCF range to shared state
 try:
-    state_file = "data/valuation_state.json"
-    os.makedirs("data", exist_ok=True)
-    
-    if os.path.exists(state_file):
-        with open(state_file, "r") as f:
-            state = json.load(f)
-    else:
-        state = {}
+    state = st.session_state.setdefault("valuation_state", {})
     
     # DCF range for the football field: the corners of a WACC ±0.5% × growth ±0.5%
     # sensitivity grid (same method as the reference Excel model).
@@ -1028,9 +1021,6 @@ try:
     if wacc - step > perpetuity_growth + step:
         state["dcf_low"] = _dcf_ev(wacc + step, perpetuity_growth - step)
         state["dcf_high"] = _dcf_ev(wacc - step, perpetuity_growth + step)
-    
-    with open(state_file, "w") as f:
-        json.dump(state, f, indent=2)
 except Exception as e:
     pass
 

@@ -1,0 +1,109 @@
+{
+  "ticker": "KRZ.IR",
+  "name": "Kerry Group plc",
+  "currency": "EUR",
+  "financial_currency": "EUR",
+  "fx_rate": 1.0,
+  "sector": "Consumer Defensive",
+  "industry": "Packaged Foods",
+  "price": 108.2,
+  "shares": 158.930608,
+  "market_cap": 17196.292096,
+  "beta": 0.484,
+  "week52_low": 64.3,
+  "week52_high": 110.6,
+  "target_low": 93.0,
+  "target_mean": 107.09091,
+  "target_high": 120.0,
+  "revenue_estimates": {
+    "0y": 6860.60663,
+    "+1y": 7312.39822
+  },
+  "cash": 348.9,
+  "short_term_investments": 152.6,
+  "debt": 2593.1,
+  "minority_interest": 1.8,
+  "balance_sheet_date": "2025-12-31",
+  "history": [
+    {
+      "year": 2022,
+      "revenue": 8771.9,
+      "ebit": 910.9,
+      "tax_rate": 0.135,
+      "d_and_a": 304.3,
+      "capex": 221.0,
+      "nwc_investment": 224.0,
+      "interest_expense": 74.3
+    },
+    {
+      "year": 2023,
+      "revenue": 6974.9,
+      "ebit": 821.7,
+      "tax_rate": 0.127,
+      "d_and_a": 299.1,
+      "capex": 281.9,
+      "nwc_investment": -185.5,
+      "interest_expense": 75.1
+    },
+    {
+      "year": 2024,
+      "revenue": 6929.1,
+      "ebit": 894.5,
+      "tax_rate": 0.134892,
+      "d_and_a": 322.6,
+      "capex": 305.8,
+      "nwc_investment": 43.4,
+      "interest_expense": 89.7
+    },
+    {
+      "year": 2025,
+      "revenue": 6757.6,
+      "ebit": 895.0,
+      "tax_rate": 0.131673,
+      "d_and_a": 309.0,
+      "capex": 261.6,
+      "nwc_investment": 190.0,
+      "interest_expense": 87.8
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "GL9.IR",
+      "name": "GLANBIA PLC",
+      "ev_ebitda": 10.924,
+      "ev_revenue": 1.299,
+      "pe": 22.024097
+    },
+    {
+      "ticker": "IFF",
+      "name": "International Flavors & Fragran",
+      "ev_ebitda": 14.485,
+      "ev_revenue": 2.492,
+      "pe": 231.62857
+    },
+    {
+      "ticker": "GIVN.SW",
+      "name": "GIVAUDAN N",
+      "ev_ebitda": 28.292,
+      "ev_revenue": 6.043,
+      "pe": 42.327168
+    },
+    {
+      "ticker": "DSFIR.AS",
+      "name": "DSM FIRMENICH AG",
+      "ev_ebitda": 23.754,
+      "ev_revenue": 3.757,
+      "pe": null
+    },
+    {
+      "ticker": "TATE.L",
+      "name": "TATE & LYLE PLC ORD 29 1/6P",
+      "ev_ebitda": 8.895,
+      "ev_revenue": 1.712,
+      "pe": 37.466663
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}

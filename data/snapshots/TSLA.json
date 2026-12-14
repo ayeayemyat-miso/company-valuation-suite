@@ -1,0 +1,109 @@
+{
+  "ticker": "TSLA",
+  "name": "Tesla, Inc.",
+  "currency": "USD",
+  "financial_currency": "USD",
+  "fx_rate": 1.0,
+  "sector": "Consumer Cyclical",
+  "industry": "Auto Manufacturers",
+  "price": 362.57,
+  "shares": 3952.757946,
+  "market_cap": 1433151.471616,
+  "beta": 1.713,
+  "week52_low": 297.38,
+  "week52_high": 498.83,
+  "target_low": 128.11,
+  "target_mean": 406.72208,
+  "target_high": 600.0,
+  "revenue_estimates": {
+    "0y": 107094.9645,
+    "+1y": 122379.84963
+  },
+  "cash": 16513.0,
+  "short_term_investments": 27546.0,
+  "debt": 14719.0,
+  "minority_interest": 728.0,
+  "balance_sheet_date": "2025-12-31",
+  "history": [
+    {
+      "year": 2022,
+      "revenue": 81462.0,
+      "ebit": 13832.0,
+      "tax_rate": 0.08,
+      "d_and_a": 3747.0,
+      "capex": 7172.0,
+      "nwc_investment": 3712.0,
+      "interest_expense": 191.0
+    },
+    {
+      "year": 2023,
+      "revenue": 96773.0,
+      "ebit": 8891.0,
+      "tax_rate": 0.2577,
+      "d_and_a": 4667.0,
+      "capex": 8899.0,
+      "nwc_investment": 2248.0,
+      "interest_expense": 156.0
+    },
+    {
+      "year": 2024,
+      "revenue": 97690.0,
+      "ebit": 7760.0,
+      "tax_rate": 0.2,
+      "d_and_a": 5368.0,
+      "capex": 11342.0,
+      "nwc_investment": -81.0,
+      "interest_expense": 350.0
+    },
+    {
+      "year": 2025,
+      "revenue": 94827.0,
+      "ebit": 4849.0,
+      "tax_rate": 0.27,
+      "d_and_a": 6148.0,
+      "capex": 8527.0,
+      "nwc_investment": -642.0,
+      "interest_expense": 338.0
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "GM",
+      "name": "General Motors Company",
+      "ev_ebitda": 9.331,
+      "ev_revenue": 0.939,
+      "pe": 18.205688
+    },
+    {
+      "ticker": "F",
+      "name": "Ford Motor Company",
+      "ev_ebitda": 23.859,
+      "ev_revenue": 1.0,
+      "pe": null
+    },
+    {
+      "ticker": "TM",
+      "name": "Toyota Motor Corporation",
+      "ev_ebitda": 5.672,
+      "ev_revenue": 0.637,
+      "pe": 9.576379
+    },
+    {
+      "ticker": "STLA",
+      "name": "Stellantis N.V.",
+      "ev_ebitda": 14.895,
+      "ev_revenue": 0.239,
+      "pe": null
+    },
+    {
+      "ticker": "RIVN",
+      "name": "Rivian Automotive, Inc.",
+      "ev_ebitda": null,
+      "ev_revenue": 2.692,
+      "pe": null
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}

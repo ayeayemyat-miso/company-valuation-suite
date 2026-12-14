@@ -3,30 +3,14 @@ import pandas as pd
 from datetime import datetime
 import streamlit as st
 
-# File paths
-DATA_DIR = "data"
-STATE_FILE = f"{DATA_DIR}/valuation_state.json"
-
 def save_state(data):
-    """Save valuation state to JSON file"""
-    try:
-        with open(STATE_FILE, 'w') as f:
-            json.dump(data, f, indent=2, default=str)
-        return True
-    except Exception as e:
-        st.error(f"Error saving state: {e}")
-        return False
+    """Save valuation results for this browser session only."""
+    st.session_state["valuation_state"] = {**st.session_state.get("valuation_state", {}), **data}
+    return True
 
 def load_state():
-    """Load valuation state from JSON file"""
-    try:
-        with open(STATE_FILE, 'r') as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
-    except Exception as e:
-        st.error(f"Error loading state: {e}")
-        return {}
+    """Load this session's valuation results."""
+    return dict(st.session_state.get("valuation_state", {}))
 
 def format_currency(value, suffix="M"):
     """Format number as currency"""

@@ -1,0 +1,109 @@
+{
+  "ticker": "RYA.IR",
+  "name": "Ryanair Holdings plc",
+  "currency": "EUR",
+  "financial_currency": "EUR",
+  "fx_rate": 1.0,
+  "sector": "Industrials",
+  "industry": "Airlines",
+  "price": 26.74,
+  "shares": 1035.847831,
+  "market_cap": 27698.569216,
+  "beta": 0.869,
+  "week52_low": 21.12,
+  "week52_high": 30.15,
+  "target_low": 25.0,
+  "target_mean": 29.00238,
+  "target_high": 33.0,
+  "revenue_estimates": {
+    "0y": 15971.92666,
+    "+1y": 17641.69553
+  },
+  "cash": 2733.4,
+  "short_term_investments": 812.4,
+  "debt": 1491.5,
+  "minority_interest": 0.0,
+  "balance_sheet_date": "2026-03-31",
+  "history": [
+    {
+      "year": 2023,
+      "revenue": 10775.2,
+      "ebit": 1442.6,
+      "tax_rate": 0.08922,
+      "d_and_a": 923.2,
+      "capex": 1914.7,
+      "nwc_investment": -1349.8,
+      "interest_expense": 76.8
+    },
+    {
+      "year": 2024,
+      "revenue": 13443.8,
+      "ebit": 2060.7,
+      "tax_rate": 0.099,
+      "d_and_a": 1059.5,
+      "capex": 2391.9,
+      "nwc_investment": -19.0,
+      "interest_expense": 83.0
+    },
+    {
+      "year": 2025,
+      "revenue": 13948.5,
+      "ebit": 1558.0,
+      "tax_rate": 0.097,
+      "d_and_a": 1214.4,
+      "capex": 1552.5,
+      "nwc_investment": -480.3,
+      "interest_expense": 66.5
+    },
+    {
+      "year": 2026,
+      "revenue": 15544.3,
+      "ebit": 2374.2,
+      "tax_rate": 0.103,
+      "d_and_a": 1373.4,
+      "capex": 1892.4,
+      "nwc_investment": -140.0,
+      "interest_expense": 37.8
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "EZJ.L",
+      "name": "EASYJET PLC ORD 27 2/7P",
+      "ev_ebitda": 14.548,
+      "ev_revenue": 0.462,
+      "pe": 233.33334
+    },
+    {
+      "ticker": "WIZZ.L",
+      "name": "WIZZ AIR HOLDINGS PLC ORD GBP0.",
+      "ev_ebitda": 19.969,
+      "ev_revenue": 1.04,
+      "pe": null
+    },
+    {
+      "ticker": "IAG.L",
+      "name": "INTERNATIONAL CONSOLIDATED AIRL",
+      "ev_ebitda": 4.241,
+      "ev_revenue": 0.757,
+      "pe": 8.342857
+    },
+    {
+      "ticker": "LHA.DE",
+      "name": "DEUTSCHE LUFTHANSA AG         V",
+      "ev_ebitda": 5.175,
+      "ev_revenue": 0.398,
+      "pe": 11.335
+    },
+    {
+      "ticker": "AF.PA",
+      "name": "AIR FRANCE -KLM",
+      "ev_ebitda": 4.072,
+      "ev_revenue": 0.447,
+      "pe": 3.3942919
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}

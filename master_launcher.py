@@ -18,6 +18,15 @@ Welcome to the Valuation Suite! Select a valuation method below:
 
 st.markdown("---")
 
+st.markdown("### 🏦 Value any listed company")
+st.markdown("Enter a ticker: financials load automatically, assumptions start from the company's own history, "
+            "and you get a DCF, peer multiples and a per-share football field against the current price.")
+if st.button("Open Company Valuation", type="primary", use_container_width=True):
+    st.switch_page("pages/company_valuation.py")
+
+st.markdown("---")
+st.markdown("### 📚 Step-by-step tools (Tesla FY2023 case study)")
+
 col1, col2, col3 = st.columns(3)
 
 with col1:

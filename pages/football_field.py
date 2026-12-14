@@ -78,39 +78,14 @@ h1, h2, h3 {
 # ============================================================================
 # FILE PATHS
 # ============================================================================
-DATA_DIR = "data"
-STATE_FILE = f"{DATA_DIR}/valuation_state.json"
-
+# Results are kept per browser session (st.session_state), so visitors never see or
+# overwrite each other's numbers.
 def load_state():
-    """Load valuation state from JSON file with proper error handling"""
-    try:
-        if os.path.exists(STATE_FILE):
-            with open(STATE_FILE, 'r') as f:
-                content = f.read().strip()
-                if content:
-                    data = json.loads(content)
-                    for key, value in data.items():
-                        if isinstance(value, (int, float)):
-                            data[key] = float(value)
-                    return data
-                else:
-                    return {}
-        else:
-            return {}
-    except json.JSONDecodeError:
-        return {}
-    except Exception as e:
-        return {}
+    return dict(st.session_state.get("valuation_state", {}))
 
 def save_state(data):
-    """Save valuation state to JSON file"""
-    try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        with open(STATE_FILE, 'w') as f:
-            json.dump(data, f, indent=2, default=str)
-        return True
-    except Exception as e:
-        return False
+    st.session_state["valuation_state"] = {**st.session_state.get("valuation_state", {}), **data}
+    return True
 
 # ============================================================================
 # HEADER

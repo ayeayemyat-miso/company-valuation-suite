@@ -1,0 +1,109 @@
+{
+  "ticker": "MSFT",
+  "name": "Microsoft Corporation",
+  "currency": "USD",
+  "financial_currency": "USD",
+  "fx_rate": 1.0,
+  "sector": "Technology",
+  "industry": "Software - Infrastructure",
+  "price": 428.19,
+  "shares": 7426.194552,
+  "market_cap": 3179822.186496,
+  "beta": 1.057,
+  "week52_low": 349.2,
+  "week52_high": 559.15,
+  "target_low": 440.0,
+  "target_mean": 636.5469,
+  "target_high": 870.0,
+  "revenue_estimates": {
+    "0y": 396128.34428,
+    "+1y": 478442.06427
+  },
+  "cash": 20935.0,
+  "short_term_investments": 55716.0,
+  "debt": 56826.0,
+  "minority_interest": 0.0,
+  "balance_sheet_date": "2026-06-30",
+  "history": [
+    {
+      "year": 2023,
+      "revenue": 211915.0,
+      "ebit": 88523.0,
+      "tax_rate": 0.19,
+      "d_and_a": 13861.0,
+      "capex": 28107.0,
+      "nwc_investment": 2388.0,
+      "interest_expense": 1968.0
+    },
+    {
+      "year": 2024,
+      "revenue": 245122.0,
+      "ebit": 109433.0,
+      "tax_rate": 0.182313,
+      "d_and_a": 20958.0,
+      "capex": 44477.0,
+      "nwc_investment": -1824.0,
+      "interest_expense": 2935.0
+    },
+    {
+      "year": 2025,
+      "revenue": 281724.0,
+      "ebit": 128528.0,
+      "tax_rate": 0.176296,
+      "d_and_a": 29433.0,
+      "capex": 64551.0,
+      "nwc_investment": 5350.0,
+      "interest_expense": 2385.0
+    },
+    {
+      "year": 2026,
+      "revenue": 331839.0,
+      "ebit": 155237.0,
+      "tax_rate": 0.194,
+      "d_and_a": 38534.0,
+      "capex": 115948.0,
+      "nwc_investment": 4895.0,
+      "interest_expense": 3051.0
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "ev_ebitda": 28.918,
+      "ev_revenue": 10.357,
+      "pe": 37.045662
+    },
+    {
+      "ticker": "GOOGL",
+      "name": "Alphabet Inc.",
+      "ev_ebitda": 17.295,
+      "ev_revenue": 6.811,
+      "pe": 13.921149
+    },
+    {
+      "ticker": "ORCL",
+      "name": "Oracle Corporation",
+      "ev_ebitda": 12.526,
+      "ev_revenue": 6.009,
+      "pe": 15.454545
+    },
+    {
+      "ticker": "ADBE",
+      "name": "Adobe Inc.",
+      "ev_ebitda": 7.943,
+      "ev_revenue": 3.042,
+      "pe": 11.216748
+    },
+    {
+      "ticker": "CRM",
+      "name": "Salesforce, Inc.",
+      "ev_ebitda": 12.671,
+      "ev_revenue": 3.662,
+      "pe": 14.661319
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}

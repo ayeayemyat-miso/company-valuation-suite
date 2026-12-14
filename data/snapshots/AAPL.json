@@ -1,0 +1,109 @@
+{
+  "ticker": "AAPL",
+  "name": "Apple Inc.",
+  "currency": "USD",
+  "financial_currency": "USD",
+  "fx_rate": 1.0,
+  "sector": "Technology",
+  "industry": "Consumer Electronics",
+  "price": 332.67,
+  "shares": 14532.182,
+  "market_cap": 4834421.374976,
+  "beta": 1.071,
+  "week52_low": 243.42,
+  "week52_high": 360.83,
+  "target_low": 250.0,
+  "target_mean": 350.33212,
+  "target_high": 425.0,
+  "revenue_estimates": {
+    "0y": 528662.79263,
+    "+1y": 571336.26087
+  },
+  "cash": 36305.0,
+  "short_term_investments": 20417.0,
+  "debt": 80111.0,
+  "minority_interest": 0.0,
+  "balance_sheet_date": "2026-09-30",
+  "history": [
+    {
+      "year": 2023,
+      "revenue": 383285.0,
+      "ebit": 114301.0,
+      "tax_rate": 0.147,
+      "d_and_a": 11519.0,
+      "capex": 10959.0,
+      "nwc_investment": 6577.0,
+      "interest_expense": 3933.0
+    },
+    {
+      "year": 2024,
+      "revenue": 391035.0,
+      "ebit": 123216.0,
+      "tax_rate": 0.241,
+      "d_and_a": 11445.0,
+      "capex": 9447.0,
+      "nwc_investment": -3651.0,
+      "interest_expense": null
+    },
+    {
+      "year": 2025,
+      "revenue": 416161.0,
+      "ebit": 133050.0,
+      "tax_rate": 0.156,
+      "d_and_a": 11698.0,
+      "capex": 12715.0,
+      "nwc_investment": 25000.0,
+      "interest_expense": null
+    },
+    {
+      "year": 2026,
+      "revenue": 478834.0,
+      "ebit": 158063.0,
+      "tax_rate": 0.17,
+      "d_and_a": 13423.0,
+      "capex": 9041.0,
+      "nwc_investment": 14858.0,
+      "interest_expense": null
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "MSFT",
+      "name": "Microsoft Corporation",
+      "ev_ebitda": 16.22,
+      "ev_revenue": 9.63,
+      "pe": 22.348122
+    },
+    {
+      "ticker": "GOOGL",
+      "name": "Alphabet Inc.",
+      "ev_ebitda": 17.295,
+      "ev_revenue": 6.811,
+      "pe": 13.921149
+    },
+    {
+      "ticker": "META",
+      "name": "Meta Platforms, Inc.",
+      "ev_ebitda": 15.401,
+      "ev_revenue": 7.406,
+      "pe": 22.488571
+    },
+    {
+      "ticker": "DELL",
+      "name": "Dell Technologies Inc.",
+      "ev_ebitda": 9.222,
+      "ev_revenue": 1.187,
+      "pe": 12.588954
+    },
+    {
+      "ticker": "HPQ",
+      "name": "HP Inc.",
+      "ev_ebitda": 7.073,
+      "ev_revenue": 0.515,
+      "pe": 10.503818
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}

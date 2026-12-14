@@ -1,0 +1,109 @@
+{
+  "ticker": "CRH",
+  "name": "CRH plc",
+  "currency": "USD",
+  "financial_currency": "USD",
+  "fx_rate": 1.0,
+  "sector": "Basic Materials",
+  "industry": "Building Materials",
+  "price": 88.22,
+  "shares": 665.230751,
+  "market_cap": 58686.656512,
+  "beta": 1.186,
+  "week52_low": 78.62,
+  "week52_high": 131.55,
+  "target_low": 95.0,
+  "target_mean": 120.27083,
+  "target_high": 160.0,
+  "revenue_estimates": {
+    "0y": 39502.45986,
+    "+1y": 42916.47231
+  },
+  "cash": 4096.0,
+  "short_term_investments": 0.0,
+  "debt": 19705.0,
+  "minority_interest": 1474.0,
+  "balance_sheet_date": "2025-12-31",
+  "history": [
+    {
+      "year": 2022,
+      "revenue": 32723.0,
+      "ebit": 3759.0,
+      "tax_rate": 0.22,
+      "d_and_a": 1577.0,
+      "capex": 1523.0,
+      "nwc_investment": 630.0,
+      "interest_expense": 344.0
+    },
+    {
+      "year": 2023,
+      "revenue": 34949.0,
+      "ebit": 4487.0,
+      "tax_rate": 0.23,
+      "d_and_a": 1633.0,
+      "capex": 1817.0,
+      "nwc_investment": 447.0,
+      "interest_expense": 376.0
+    },
+    {
+      "year": 2024,
+      "revenue": 35572.0,
+      "ebit": 4922.0,
+      "tax_rate": 0.23,
+      "d_and_a": 1798.0,
+      "capex": 2578.0,
+      "nwc_investment": 783.0,
+      "interest_expense": 612.0
+    },
+    {
+      "year": 2025,
+      "revenue": 37447.0,
+      "ebit": 5323.0,
+      "tax_rate": 0.22,
+      "d_and_a": 2156.0,
+      "capex": 2713.0,
+      "nwc_investment": 714.0,
+      "interest_expense": 810.0
+    }
+  ],
+  "peers": [
+    {
+      "ticker": "VMC",
+      "name": "Vulcan Materials Company (Holdi",
+      "ev_ebitda": 18.335,
+      "ev_revenue": 5.271,
+      "pe": 32.63395
+    },
+    {
+      "ticker": "MLM",
+      "name": "Martin Marietta Materials, Inc.",
+      "ev_ebitda": 23.76,
+      "ev_revenue": 7.351,
+      "pe": 41.791046
+    },
+    {
+      "ticker": "HEI.DE",
+      "name": "Heidelberg Materials AG       I",
+      "ev_ebitda": 10.027,
+      "ev_revenue": 1.883,
+      "pe": 15.895197
+    },
+    {
+      "ticker": "HOLN.SW",
+      "name": "HOLCIM N",
+      "ev_ebitda": 16.754,
+      "ev_revenue": 3.173,
+      "pe": 107.88571
+    },
+    {
+      "ticker": "CX",
+      "name": "Cemex, S.A.B. de C.V. Sponsored",
+      "ev_ebitda": 5.704,
+      "ev_revenue": 1.116,
+      "pe": 57.4375
+    }
+  ],
+  "as_of": "2026-12-14",
+  "source": "Yahoo Finance via yfinance",
+  "missing": []
+}
