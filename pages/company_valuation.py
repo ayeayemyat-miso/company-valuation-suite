@@ -22,8 +22,15 @@ def _live(ticker: str) -> dict:
 
 
 @st.cache_data(ttl=12 * 3600, show_spinner=False)
+def _rf_live(currency: str):
+    return market.fetch_risk_free(currency)  # raises on failure, so failures are not cached
+
+
 def _rf(currency: str):
-    return market.risk_free(currency)
+    try:
+        return _rf_live(currency)
+    except Exception:
+        return market.fallback_risk_free(currency)
 
 
 def load_company(ticker: str, live: bool):

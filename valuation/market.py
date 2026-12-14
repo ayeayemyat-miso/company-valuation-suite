@@ -26,7 +26,7 @@ class RiskFree:
 
 def _get(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": "valuation-suite/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with urllib.request.urlopen(req, timeout=8) as r:
         return r.read().decode("utf-8")
 
 
@@ -39,17 +39,42 @@ def _last_valid(rows, date_key, value_key):
     raise ValueError("no numeric observation")
 
 
-def risk_free(currency: str) -> RiskFree:
+def _us_10y() -> RiskFree:
+    """FRED first; Yahoo Finance ^TNX (CBOE 10Y Treasury yield index) if FRED is unreachable,
+    which happens from some cloud hosts."""
     try:
-        if currency == "EUR":
-            rows = list(csv.DictReader(io.StringIO(_get(ECB_AAA_10Y))))
-            d, v = _last_valid(rows, "TIME_PERIOD", "OBS_VALUE")
-            return RiskFree(v, "ECB euro area AAA 10Y government bond yield", d)
         start = (date.today() - timedelta(days=30)).isoformat()
         rows = list(csv.DictReader(io.StringIO(_get(f"{FRED_DGS10}&cosd={start}"))))
         d, v = _last_valid(rows, "observation_date" if "observation_date" in rows[0] else "DATE", "DGS10")
-        note = "" if currency == "USD" else f" (used as proxy for {currency})"
-        return RiskFree(v, "FRED DGS10, US Treasury 10Y yield" + note, d)
+        return RiskFree(v, "FRED DGS10, US Treasury 10Y yield", d)
     except Exception:
-        rate = FALLBACK.get(currency, FALLBACK["USD"])
-        return RiskFree(rate, "Default value (live download failed) - please check", "")
+        import yfinance as yf
+        hist = yf.Ticker("^TNX").history(period="10d")["Close"].dropna()
+        if hist.empty:
+            raise
+        return RiskFree(float(hist.iloc[-1]) / 100, "Yahoo Finance ^TNX, US Treasury 10Y yield",
+                        str(hist.index[-1].date()))
+
+
+def fetch_risk_free(currency: str) -> RiskFree:
+    """Live 10Y government yield. Raises if every source fails."""
+    if currency == "EUR":
+        rows = list(csv.DictReader(io.StringIO(_get(ECB_AAA_10Y))))
+        d, v = _last_valid(rows, "TIME_PERIOD", "OBS_VALUE")
+        return RiskFree(v, "ECB euro area AAA 10Y government bond yield", d)
+    rf = _us_10y()
+    if currency != "USD":
+        rf.source += f" (used as proxy for {currency})"
+    return rf
+
+
+def fallback_risk_free(currency: str) -> RiskFree:
+    return RiskFree(FALLBACK.get(currency, FALLBACK["USD"]),
+                    "Default value (live download failed) - please check", "")
+
+
+def risk_free(currency: str) -> RiskFree:
+    try:
+        return fetch_risk_free(currency)
+    except Exception:
+        return fallback_risk_free(currency)
