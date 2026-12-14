@@ -582,7 +582,7 @@ with tab1:
             dep_values[i] = st.number_input("", value=dep_defaults[i], step=200, key=f"dep_{i}", label_visibility="collapsed")
     
     # ΔWC Row with Notice
-    st.markdown('<div class="notice-box">⚠️ <b>Δ Working Capital:</b> Positive = cash outflow (reduces FCF) | Negative = cash inflow (increases FCF)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="notice-box">⚠️ <b>Δ Working Capital:</b> Enter with its cash flow statement sign. Positive = cash inflow (increases FCF) | Negative = cash outflow (reduces FCF)</div>', unsafe_allow_html=True)
     st.markdown("**Δ Working Capital**")
     wc_cols = st.columns(7)
     wc_defaults = [536, 2703, 627, 788, 966, 1157, 1359]
@@ -925,9 +925,9 @@ with tab3:
         
         col_left_sens, col_right_sens = st.columns([0.5, 10])
         with col_left_sens:
-            st.markdown('<div style="writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-weight: bold; min-height: 300px; color: #1e293b;">↓ Growth Rate</div>', unsafe_allow_html=True)
+            st.markdown('<div style="writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-weight: bold; min-height: 300px; color: #1e293b;">↓ WACC (Discount Rate)</div>', unsafe_allow_html=True)
         with col_right_sens:
-            st.markdown('<div style="text-align: center; font-weight: bold; margin-bottom: 5px; color: #1e293b;">WACC (Discount Rate) →</div>', unsafe_allow_html=True)
+            st.markdown('<div style="text-align: center; font-weight: bold; margin-bottom: 5px; color: #1e293b;">Perpetuity Growth Rate →</div>', unsafe_allow_html=True)
             # Display as plain dataframe without gradient (no matplotlib dependency)
             st.dataframe(sensitivity_df.style.format("{:.2f}"), width='stretch')
         
@@ -1016,9 +1016,18 @@ try:
     else:
         state = {}
     
-    # Get min and max from sensitivity table or use value_per_share range
-    state["dcf_low"] = enterprise_value * 0.8
-    state["dcf_high"] = enterprise_value * 1.2
+    # DCF range for the football field: the corners of a WACC ±0.5% × growth ±0.5%
+    # sensitivity grid (same method as the reference Excel model).
+    # Low  = highest WACC with lowest growth; High = lowest WACC with highest growth.
+    def _dcf_ev(w, g):
+        pv = sum(fcf / ((1 + w) ** i) for i, fcf in enumerate(fcf_projected, 1))
+        tv = fcf_projected[-1] * (1 + g) / (w - g)
+        return pv + tv / ((1 + w) ** len(fcf_projected))
+
+    step = 0.005
+    if wacc - step > perpetuity_growth + step:
+        state["dcf_low"] = _dcf_ev(wacc + step, perpetuity_growth - step)
+        state["dcf_high"] = _dcf_ev(wacc - step, perpetuity_growth + step)
     
     with open(state_file, "w") as f:
         json.dump(state, f, indent=2)

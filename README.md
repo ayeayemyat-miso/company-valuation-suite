@@ -11,7 +11,9 @@ A professional, interactive valuation dashboard built with Python and Streamlit.
 
 ## 🚀 Live Demo
 
-[https://company-valuation-suite-yqnknmx67cectkmnqmfouf.streamlit.app/]
+**[Open the live app](https://company-valuation-suite-yqnknmx67cectkmnqmfouf.streamlit.app/)**
+
+> Hosted on Streamlit Community Cloud. If the app has been idle, click "Yes, get this app back up!" and wait about 30 seconds.
 
 ## 📋 Features
 
@@ -37,7 +39,7 @@ A professional, interactive valuation dashboard built with Python and Streamlit.
 - Terminal Value using perpetuity growth
 - Sensitivity analysis table (WACC vs Growth Rate)
 - Export results to Excel or CSV
-- Scenario management framework
+- Default inputs reproduce a Tesla (FY2023) case-study DCF built in Excel; the app matches its result of $132.86 per share
 
 ### 4️⃣ Football Field
 - Combine all three valuation methods
@@ -69,13 +71,22 @@ A professional, interactive valuation dashboard built with Python and Streamlit.
 - Python 3.12 or higher
 - pip package manager
 
-### Step 1: Clone or download the repository
+### Step 1: Clone the repository
 ```bash
-git clone https://github.com/yourusername/valuation-suite.git
-cd valuation-suite
+git clone https://github.com/ayeayemyat-miso/company-valuation-suite.git
+cd company-valuation-suite
+```
 
-bash
+### Step 2: Install dependencies
+```bash
 pip install -r requirements.txt
+```
 
-bash
+### Step 3: Run the app
+```bash
 streamlit run master_launcher.py
+```
+
+## ⚠️ Disclaimer
+
+This project is for education and portfolio purposes only. It is not investment advice.
