@@ -22,6 +22,7 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 - **Driver-based forecast:** revenue growth (consensus for years 1-2, then a fade to terminal growth), EBIT margin path, tax rate, D&A, CapEx and working-capital investment. Each default shows where it came from.
 - **WACC from data:** risk-free rate from FRED (US 10Y Treasury) or the ECB (euro area AAA 10Y), CAPM cost of equity, cost of debt from interest expense / debt, market-value weights.
 - **DCF:** mid-year convention option, perpetuity-growth terminal value, implied exit EV/EBITDA, terminal value share of EV, WACC x growth sensitivity table.
+- **Reverse DCF:** the revenue growth, final-year EBIT margin or discount rate that the current share price implies (each solved with the other assumptions held fixed), plus a growth x margin grid that shows which combinations justify the price.
 - **Comps:** peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
 - **Football field on a per-share basis:** DCF, comps, 52-week range and analyst targets against the current price.
 - **Guardrails:** warnings for growth above GDP or WACC, a terminal value above 75% of EV, non-positive final FCF, and banks/insurers (where an FCFF DCF is not appropriate).
@@ -112,7 +113,7 @@ pytest
 ## 🗂️ Project structure
 
 ```
-valuation/            calculation engine (no Streamlit): dcf, drivers, comps, defaults, checks, data, market
+valuation/            calculation engine (no Streamlit): dcf, drivers, reverse, comps, defaults, checks, data, market
 pages/                Streamlit pages (company_valuation.py is the main tool)
 tests/                unit tests
 scripts/              build_snapshots.py refreshes the saved example data

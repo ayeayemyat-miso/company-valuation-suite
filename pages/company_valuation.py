@@ -1,5 +1,6 @@
 """Company Valuation: pick a ticker -> data loads -> editable driver-based DCF ->
-comps -> per-share football field. All maths lives in the valuation/ package."""
+reverse DCF -> comps -> per-share football field. All maths lives in the valuation/ package."""
+import dataclasses
 import os
 import sys
 
@@ -9,7 +10,7 @@ import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from valuation import checks, comps, data, dcf, defaults, drivers, market  # noqa: E402
+from valuation import checks, comps, data, dcf, defaults, drivers, market, reverse  # noqa: E402
 
 st.set_page_config(page_title="Company Valuation", page_icon="🏦", layout="wide")
 
@@ -254,8 +255,65 @@ sens = pd.DataFrame(grid, index=[f"WACC {r:.2%}" for r in rates], columns=[f"g {
 st.dataframe(sens.style.format("{:,.2f}", na_rep="n/a"), width="stretch")
 st.caption("Rows: WACC. Columns: perpetuity growth. The centre cell is the base case.")
 
+# ------------------------------------------------------------------ 3. reverse DCF
+st.header("③ Reverse DCF: what does the share price imply?")
+if not cd.price:
+    st.info("No share price available, so the reverse DCF cannot be run.")
+else:
+    inp = reverse.ValuationInputs(
+        base_revenue=latest.revenue, base_year=latest.year, drivers=d, rate=w, terminal_growth=tg,
+        cash=cash, debt=debt, other_claims=mi, shares=shares, mid_year=mid_year)
+    st.markdown(f"Instead of asking what the share is worth, ask what the market must believe to pay "
+                f"**{cd.price:,.2f} {ccy}**. Each answer solves for one input and keeps every other "
+                f"assumption above unchanged.")
+    avg_g = sum(d.revenue_growth) / len(d.revenue_growth)
+    lo_g, hi_g = reverse.GROWTH_RANGE
+    lo_m, hi_m = reverse.MARGIN_RANGE
+    results = [
+        ("Revenue growth, every year to " + str(fc[-1].year), reverse.implied_growth(inp, cd.price), avg_g,
+         "average of your growth path", f"{lo_g:.0%} to {hi_g:.0%}"),
+        (f"EBIT margin in {fc[-1].year}", reverse.implied_final_margin(inp, cd.price), m_end,
+         "your assumption", f"{lo_m:.0%} to {hi_m:.0%}"),
+        ("Discount rate (market-implied return)", reverse.implied_wacc(inp, cd.price), w,
+         "your WACC", f"{tg + 0.0025:.2%} to 40%"),
+    ]
+    cols = st.columns(3)
+    for col, (label, implied, yours, yours_label, rng) in zip(cols, results):
+        with col:
+            if implied is None:
+                st.metric(label, "n/a")
+                st.caption(f"Not reachable: no value from {rng} gives the current price with the other assumptions fixed. "
+                           f"The price needs a change in more than one assumption at once (see the table below).")
+            else:
+                st.metric(label, f"{implied:.1%}", f"{(implied - yours) * 100:+.1f} pts vs {yours_label} {yours:.1%}",
+                          delta_color="off")
+    st.caption("How to read it: if the implied growth or margin is far above the company's history and peers, "
+               "the price assumes a lot of future success. If the market-implied return is below your WACC, "
+               "the shares look expensive on your forecast; above it, cheap. Faster growth does not always "
+               "raise the value: when CapEx and working capital absorb more cash than the growth adds, "
+               "value can fall as growth rises.")
+
+    # growth x margin grid: which combinations justify the price?
+    st.subheader("Which growth and margin combinations justify the price?")
+    g_opts = [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
+    m_opts = [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50]
+    gm = {}
+    for mm in m_opts:
+        gm[f"margin {mm:.0%}"] = {
+            f"growth {gg:.0%}": reverse.value_per_share(dataclasses.replace(inp, drivers=dataclasses.replace(
+                d, revenue_growth=[gg] * len(d.revenue_growth),
+                ebit_margin=drivers.linear_fade(m_start, mm, len(d.ebit_margin)))))
+            for gg in g_opts}
+    gm_df = pd.DataFrame(gm)
+    price_now = cd.price
+    st.dataframe(gm_df.style.format("{:,.2f}").map(
+        lambda v: "background-color: rgba(46, 125, 50, 0.35)" if v >= price_now else ""), width="stretch")
+    st.caption(f"Value per share for a constant revenue growth rate (rows) and a {fc[-1].year} EBIT margin "
+               f"(columns), all other assumptions unchanged. Green cells are at or above the current price "
+               f"of {price_now:,.2f} {ccy}.")
+
 # ------------------------------------------------------------------ 4. comps + football field
-st.header("③ Comparable companies and football field")
+st.header("④ Comparable companies and football field")
 ebitda_ltm = (latest.ebit or 0) + (latest.d_and_a or 0)
 bars = []
 dcf_lo = dcf.dcf_valuation(fcfs, w + 0.005, tg - 0.005, mid_year=mid_year, **bridge).value_per_share
