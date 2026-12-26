@@ -144,3 +144,10 @@ def test_year_with_revenue_only_is_not_the_base_year(fake):
 def test_history_is_kept_when_no_year_is_complete(fake):
     fake(info=BASE, cashflow=FakeTicker.cashflow.drop("Capital Expenditure"))
     assert data.fetch_live("test").latest.year == 2025
+
+
+def test_blocked_quote_is_an_error_not_half_a_company(fake):
+    """Seen on Streamlit Cloud: statements load, but price, currency and shares do not."""
+    fake(info={"trailingPegRatio": None, "maxAge": 1})
+    with pytest.raises(RuntimeError, match="refused its price"):
+        data.fetch_live("test")

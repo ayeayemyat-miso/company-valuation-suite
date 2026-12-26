@@ -152,6 +152,10 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
         raise RuntimeError(f"Could not download data for {ticker}: {type(e).__name__}: {e}") from e
     if not info or inc is None or inc.empty:
         raise RuntimeError(f"No financial statements found for {ticker}. Check the ticker symbol.")
+    if not (info.get("currentPrice") or info.get("regularMarketPrice")) and not info.get("currency"):
+        # Statements arrived but the quote did not: Yahoo blocks quotes for some servers. Raising (instead of
+        # returning half a company) shows a clear message and keeps the page from caching the gap for hours.
+        raise RuntimeError(f"Yahoo Finance sent the statements of {ticker} but refused its price and share count.")
 
     cd = CompanyData(ticker=ticker, source="Yahoo Finance via yfinance", as_of=date.today().isoformat())
     cd.name = info.get("longName") or info.get("shortName") or ticker
