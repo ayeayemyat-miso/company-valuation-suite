@@ -1,11 +1,16 @@
 import streamlit as st
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-import plotly.express as px
 from datetime import datetime
-import json
 import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared_utils import keep_inputs  # noqa: E402
+from valuation import case_study as cs  # noqa: E402
+from valuation import dcf  # noqa: E402
 
 st.set_page_config(page_title="DCF Valuation Dashboard", layout="wide")
 
@@ -295,12 +300,19 @@ td, th {
 .wacc-detail b {
     color: #0d47a1;
 }
+.stButton button p {
+    color: white !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
 # ============================================================================
 # SESSION STATE
 # ============================================================================
+INPUT_KEYS = {"dcf_company_name", "rf", "beta", "erp", "debt_amt", "eq_amt", "cod_method", "int_exp", "debt_start",
+              "debt_end", "tax_rate", "perp_growth", "ebit_method", "debt_adj", "cash", "sti", "shares"}
+keep_inputs("dcf", lambda key: key in INPUT_KEYS or re.fullmatch(r"(y|tax_|ebit_|growth_|dep_|wc_|capex_)\d", key))
+
 if 'show_detail_npv' not in st.session_state:
     st.session_state.show_detail_npv = False
 if 'show_detail_tv' not in st.session_state:
@@ -339,7 +351,9 @@ with col_logo:
     st.markdown("## 📈")
 with col_title:
     st.markdown("# DCF Valuation Dashboard")
-    st.markdown("*Professional Discounted Cash Flow Analysis Tool*")
+    st.markdown("*Discounted cash flow, step by step*")
+    st.caption(f"Default inputs: the course model for Tesla. Its risk-free rate is of 4 January 2024; its market "
+               f"value uses the share price of {cs.AS_OF}.")
 
 st.markdown("---")
 
@@ -380,6 +394,9 @@ diluted_shares = 3179
 # TAB 1: INPUT PARAMETERS
 # ============================================================================
 with tab1:
+    company_name = st.text_input("Company", value=cs.NAME, key="dcf_company_name",
+                                 help="The default inputs are the Tesla FY2023 case study. Change the name if you "
+                                      "enter another company's figures.")
     # Year Labels
     st.markdown('<div class="section-header">📅 Timeline Setup</div>', unsafe_allow_html=True)
     
@@ -409,19 +426,16 @@ with tab1:
     col_wacc1, col_wacc2 = st.columns(2)
     
     with col_wacc1:
-        with st.container():
-            st.markdown('<div class="modern-card">', unsafe_allow_html=True)
+        with st.container(border=True):
             st.markdown("#### 💹 Cost of Equity")
             risk_free_rate = st.number_input("Risk Free Rate (Rf)", value=0.0391, step=0.001, format="%.4f", key="rf")
             equity_beta = st.number_input("Equity Beta", value=0.88, step=0.01, format="%.2f", key="beta")
             equity_risk_premium = st.number_input("Equity Risk Premium", value=0.055, step=0.001, format="%.4f", key="erp")
             cost_of_equity = risk_free_rate + (equity_beta * equity_risk_premium)
             st.markdown(f'<div class="info-box">💡 Ke = {risk_free_rate:.4f} + ({equity_beta:.2f} × {equity_risk_premium:.4f}) = <b>{cost_of_equity:.2%}</b></div>', unsafe_allow_html=True)
-            st.markdown('</div>', unsafe_allow_html=True)
     
     with col_wacc2:
-        with st.container():
-            st.markdown('<div class="modern-card">', unsafe_allow_html=True)
+        with st.container(border=True):
             st.markdown("#### 🏢 Capital Structure")
             debt_amount = st.number_input("Debt Amount (M)", value=0, step=1000, key="debt_amt")
             equity_amount = st.number_input("Equity Amount (M)", value=467472, step=1000, key="eq_amt")
@@ -429,12 +443,10 @@ with tab1:
             debt_pct = debt_amount / total_capital if total_capital > 0 else 0
             equity_pct = equity_amount / total_capital if total_capital > 0 else 1
             st.markdown(f'<div class="info-box">📊 Debt: {debt_pct:.1%} | Equity: {equity_pct:.1%}<br>💰 Total Capital: ${total_capital:,.0f}M</div>', unsafe_allow_html=True)
-            st.markdown('</div>', unsafe_allow_html=True)
     
     col_debt1, col_debt2 = st.columns(2)
     with col_debt1:
-        with st.container():
-            st.markdown('<div class="modern-card">', unsafe_allow_html=True)
+        with st.container(border=True):
             st.markdown("#### 💰 Cost of Debt")
             
             # Add option to calculate from financials or direct input
@@ -460,7 +472,8 @@ with tab1:
                 
                 # Calculate cost of debt
                 pre_tax_cost, after_tax_cost, avg_debt = calculate_cost_of_debt_from_financials(
-                    interest_expense, total_debt_start, total_debt_end, debt_tax_rate
+                    interest_expense, total_debt_start, total_debt_end,
+                    st.session_state.get("tax_rate", debt_tax_rate)  # the input below, read before it is drawn
                 )
                 cost_of_debt = pre_tax_cost
                 
@@ -476,16 +489,13 @@ with tab1:
             debt_tax_rate = st.number_input("Tax Shield Rate", value=0.11, step=0.01, format="%.2f", key="tax_rate")
             after_tax_debt = cost_of_debt * (1 - debt_tax_rate)
             st.markdown(f'<div class="info-box">💰 Kdt = {cost_of_debt:.4f} × (1 - {debt_tax_rate:.2f}) = <b>{after_tax_debt:.2%}</b></div>', unsafe_allow_html=True)
-            st.markdown('</div>', unsafe_allow_html=True)
     
     with col_debt2:
-        with st.container():
-            st.markdown('<div class="modern-card">', unsafe_allow_html=True)
+        with st.container(border=True):
             st.markdown("#### 📈 Growth Assumptions")
             perpetuity_growth = st.number_input("Perpetuity Growth Rate", value=0.03, step=0.001, format="%.3f", key="perp_growth")
             wacc = (cost_of_equity * equity_pct) + (after_tax_debt * debt_pct)
             st.markdown(f'<div class="info-box">📌 Calculated WACC: <b>{wacc:.2%}</b><br>📈 Terminal Growth: {perpetuity_growth:.2%}</div>', unsafe_allow_html=True)
-            st.markdown('</div>', unsafe_allow_html=True)
     
     st.markdown("---")
     
@@ -531,7 +541,6 @@ with tab1:
     st.markdown("---")
     
     # Input Table
-    st.markdown('<div class="modern-card">', unsafe_allow_html=True)
     st.markdown("#### 📊 Financial Statement Inputs (Values in Millions)")
     
     # Headers
@@ -549,11 +558,11 @@ with tab1:
         direct_defaults = [13656, 8891, 10467, 14561, 19295, 24596, 32183]
         for i, col in enumerate(ebit_cols):
             with col:
-                ebit_values[i] = st.number_input("", value=direct_defaults[i], step=500, key=f"ebit_{i}", label_visibility="collapsed")
+                ebit_values[i] = st.number_input(f"ebit {user_years[i]}", value=direct_defaults[i], step=500, key=f"ebit_{i}", label_visibility="collapsed")
     else:
         for i in range(2):
             with ebit_cols[i]:
-                ebit_values[i] = st.number_input("", value=[13656, 8891][i], step=500, key=f"ebit_{i}", label_visibility="collapsed")
+                ebit_values[i] = st.number_input(f"ebit {user_years[i]}", value=[13656, 8891][i], step=500, key=f"ebit_{i}", label_visibility="collapsed")
         
         st.markdown("**Growth Rates**")
         growth_cols = st.columns(7)
@@ -564,7 +573,7 @@ with tab1:
                 if i < 2:
                     st.markdown("-")
                 else:
-                    growth_values[i] = st.number_input("", value=growth_defaults[i], step=1.0, format="%.1f", key=f"growth_{i}", label_visibility="collapsed") / 100
+                    growth_values[i] = st.number_input(f"growth {user_years[i]}", value=growth_defaults[i], step=1.0, format="%.1f", key=f"growth_{i}", label_visibility="collapsed") / 100
         
         ebit_values[2] = ebit_values[1] * (1 + growth_values[2])
         ebit_values[3] = ebit_values[2] * (1 + growth_values[3])
@@ -579,7 +588,7 @@ with tab1:
     dep_values = {}
     for i, col in enumerate(dep_cols):
         with col:
-            dep_values[i] = st.number_input("", value=dep_defaults[i], step=200, key=f"dep_{i}", label_visibility="collapsed")
+            dep_values[i] = st.number_input(f"dep {user_years[i]}", value=dep_defaults[i], step=200, key=f"dep_{i}", label_visibility="collapsed")
     
     # ΔWC Row with Notice
     st.markdown('<div class="notice-box">⚠️ <b>Δ Working Capital:</b> Enter with its cash flow statement sign. Positive = cash inflow (increases FCF) | Negative = cash outflow (reduces FCF)</div>', unsafe_allow_html=True)
@@ -589,7 +598,7 @@ with tab1:
     wc_values = {}
     for i, col in enumerate(wc_cols):
         with col:
-            wc_values[i] = st.number_input("", value=wc_defaults[i], step=100, key=f"wc_{i}", label_visibility="collapsed")
+            wc_values[i] = st.number_input(f"wc {user_years[i]}", value=wc_defaults[i], step=100, key=f"wc_{i}", label_visibility="collapsed")
     
     # CapEx Row with Notice
     st.markdown('<div class="notice-box">⚠️ <b>Capital Expenditures:</b> Enter as POSITIVE numbers. Formula: FCF = NOPAT + Dep + ΔWC - CapEx</div>', unsafe_allow_html=True)
@@ -599,9 +608,8 @@ with tab1:
     capex_values = {}
     for i, col in enumerate(capex_cols):
         with col:
-            capex_values[i] = st.number_input("", value=capex_defaults[i], step=500, key=f"capex_{i}", label_visibility="collapsed")
+            capex_values[i] = st.number_input(f"capex {user_years[i]}", value=capex_defaults[i], step=500, key=f"capex_{i}", label_visibility="collapsed")
     
-    st.markdown('</div>', unsafe_allow_html=True)
     
     # Valuation Adjustments
     st.markdown("---")
@@ -625,43 +633,28 @@ dep_all = [dep_values[i] for i in range(7)]
 wc_all = [wc_values[i] for i in range(7)]
 capex_all = [capex_values[i] for i in range(7)]
 
-nopat_all = []
-fcf_all = []
-
-for i in range(7):
-    nopat = ebit_all[i] * (1 - tax_rates[i])
-    fcf = nopat + dep_all[i] + wc_all[i] - capex_all[i]
-    nopat_all.append(nopat)
-    fcf_all.append(fcf)
-
+# The formulas live in valuation/dcf.py, where they are unit-tested against the Excel model.
+# Working capital is entered with its cash flow sign, so its investment is the negative.
+fcf_all = [dcf.unlevered_fcf(ebit_all[i], tax_rates[i], dep_all[i], capex_all[i], -wc_all[i]) for i in range(7)]
 fcf_projected = fcf_all[2:7]
 
-# Discount Factors
-discount_factors = []
-pv_fcfs = []
-discount_formulas = []
-
-for i in range(5):
-    period = i + 1
-    df = 1 / ((1 + wacc) ** period)
-    discount_factors.append(df)
-    pv = fcf_projected[i] * df
-    pv_fcfs.append(pv)
-    discount_formulas.append(f"1/(1+{wacc:.4f})^{period} = {df:.4f}")
-
-npv_fcfs = sum(pv_fcfs)
-
-# Terminal Value
-if wacc > perpetuity_growth:
-    terminal_value = fcf_projected[-1] * (1 + perpetuity_growth) / (wacc - perpetuity_growth)
-    pv_terminal = terminal_value / ((1 + wacc) ** 5)
-else:
-    terminal_value = 0
-    pv_terminal = 0
-
-enterprise_value = npv_fcfs + pv_terminal
-equity_value = enterprise_value - total_debt_adj + total_cash + short_term_inv
-value_per_share = equity_value / diluted_shares if diluted_shares > 0 else 0
+# Terminal Value: without WACC > growth there is no finite value, so nothing is shown.
+if wacc <= perpetuity_growth or diluted_shares <= 0:
+    for key in ("dcf_low", "dcf_high", "dcf_company"):
+        st.session_state.get("valuation_state", {}).pop(key, None)
+    st.error(f"No valuation: WACC ({wacc:.2%}) must be greater than the perpetuity growth rate "
+             f"({perpetuity_growth:.2%}), and the share count must be above zero. "
+             "Change them in the Input Parameters tab.")
+    st.stop()
+bridge = dict(cash=total_cash + short_term_inv, debt=total_debt_adj, shares=diluted_shares)
+res = dcf.dcf_valuation(fcf_projected, wacc, perpetuity_growth, **bridge)
+discount_formulas = [f"1/(1+{wacc:.4f})^{i} = {f:.4f}" for i, f in enumerate(res.discount_factors, 1)]
+pv_fcfs, npv_fcfs = res.pv_fcfs, res.sum_pv_fcf
+terminal_value, pv_terminal = res.terminal_value, res.pv_terminal_value
+enterprise_value, equity_value, value_per_share = res.enterprise_value, res.equity_value, res.value_per_share
+if debt_amount != total_debt_adj:
+    st.warning(f"⚠️ WACC uses debt of {debt_amount:,.0f}M but the equity bridge deducts {total_debt_adj:,.0f}M. "
+               "Use the same company debt in both places.")
 
 # ============================================================================
 # TAB 2: DCF CALCULATIONS
@@ -900,28 +893,11 @@ with tab3:
     sensitivity_df = None
     
     if wacc > perpetuity_growth:
-        wacc_range = np.arange(max(0.05, wacc - 0.01), min(0.15, wacc + 0.015), 0.0025)
-        growth_range = np.arange(max(0.01, perpetuity_growth - 0.01), min(0.06, perpetuity_growth + 0.015), 0.0025)
-        
-        sensitivity_data = []
-        for w in wacc_range:
-            row = []
-            for g in growth_range:
-                if w > g:
-                    pv_temp = sum([fcf / ((1 + w) ** i) for i, fcf in enumerate(fcf_projected, 1)])
-                    tv_temp = fcf_projected[-1] * (1 + g) / (w - g)
-                    pv_tv_temp = tv_temp / ((1 + w) ** 5)
-                    ev_temp = pv_temp + pv_tv_temp
-                    eq_temp = ev_temp - total_debt_adj + total_cash + short_term_inv
-                    value_temp = eq_temp / diluted_shares
-                    row.append(value_temp)
-                else:
-                    row.append(0)
-            sensitivity_data.append(row)
-        
-        sensitivity_df = pd.DataFrame(sensitivity_data, 
-                                       index=[f"{w:.2%}" for w in wacc_range],
-                                       columns=[f"{g:.2%}" for g in growth_range])
+        wacc_range = dcf.centred_steps(wacc, 0.0025, 4)
+        growth_range = dcf.centred_steps(perpetuity_growth, 0.0025, 4)
+        sensitivity_df = pd.DataFrame(dcf.sensitivity_grid(fcf_projected, wacc_range, growth_range, **bridge),
+                                      index=[f"{w:.2%}" for w in wacc_range],
+                                      columns=[f"{g:.2%}" for g in growth_range])
         
         col_left_sens, col_right_sens = st.columns([0.5, 10])
         with col_left_sens:
@@ -929,9 +905,9 @@ with tab3:
         with col_right_sens:
             st.markdown('<div style="text-align: center; font-weight: bold; margin-bottom: 5px; color: #1e293b;">Perpetuity Growth Rate →</div>', unsafe_allow_html=True)
             # Display as plain dataframe without gradient (no matplotlib dependency)
-            st.dataframe(sensitivity_df.style.format("{:.2f}"), width='stretch')
+            st.dataframe(sensitivity_df.style.format("{:.2f}", na_rep="n/a"), width='stretch')
         
-        st.caption("💡 **How to read:** Find Value Per Share at intersection of WACC (rows) and Growth Rate (columns)")
+        st.caption("💡 **How to read:** Find Value Per Share at intersection of WACC (rows) and Growth Rate (columns). The centre cell is the base case.")
         st.caption("📊 Higher values (top-right) = higher valuation | Lower values (bottom-left) = lower valuation")
     else:
         st.warning("Adjust WACC and Growth Rate to enable sensitivity analysis (WACC must be > Growth Rate)")
@@ -959,7 +935,7 @@ with tab4:
         plot_bgcolor='rgba(0,0,0,0)',
         paper_bgcolor='rgba(0,0,0,0)'
     )
-    st.plotly_chart(fig1, use_container_width=True)
+    st.plotly_chart(fig1, width="stretch")
     
     st.markdown("---")
     
@@ -976,18 +952,18 @@ with tab4:
             textinfo='label+percent'
         )])
         fig2.update_layout(title='Value Contribution by Component', height=400)
-        st.plotly_chart(fig2, use_container_width=True)
+        st.plotly_chart(fig2, width="stretch")
     
     with col_pie2:
-        fig3 = go.Figure(data=[go.Pie(
-            labels=['Enterprise Value', 'Debt', 'Cash & STI'],
-            values=[enterprise_value, total_debt_adj, total_cash + short_term_inv],
-            hole=0.4,
-            marker_colors=['#42a5f5', '#ef5350', '#66bb6a'],
-            textinfo='label+percent'
-        )])
-        fig3.update_layout(title='Enterprise Value to Equity Value Bridge', height=400)
-        st.plotly_chart(fig3, use_container_width=True)
+        fig3 = go.Figure(go.Waterfall(
+            x=["Enterprise value", "+ Cash & STI", "− Debt", "Equity value"],
+            measure=["absolute", "relative", "relative", "total"],
+            y=[enterprise_value, total_cash + short_term_inv, -total_debt_adj, equity_value],
+            text=[f"{v:,.0f}" for v in (enterprise_value, total_cash + short_term_inv, -total_debt_adj, equity_value)],
+            textposition="outside", cliponaxis=False,
+            totals_marker_color="#1e3a5f", increasing_marker_color="#66bb6a", decreasing_marker_color="#ef5350"))
+        fig3.update_layout(title="EV to equity bridge ($M)", height=400, margin=dict(t=90))
+        st.plotly_chart(fig3, width="stretch")
     
     st.markdown("---")
     st.info("💡 **Tip:** Adjust inputs in the Input Parameters tab to see how they affect valuations!")
@@ -1011,17 +987,16 @@ try:
     
     # DCF range for the football field: the corners of a WACC ±0.5% × growth ±0.5%
     # sensitivity grid (same method as the reference Excel model).
-    # Low  = highest WACC with lowest growth; High = lowest WACC with highest growth.
-    def _dcf_ev(w, g):
-        pv = sum(fcf / ((1 + w) ** i) for i, fcf in enumerate(fcf_projected, 1))
-        tv = fcf_projected[-1] * (1 + g) / (w - g)
-        return pv + tv / ((1 + w) ** len(fcf_projected))
-
     step = 0.005
     if wacc - step > perpetuity_growth + step:
-        state["dcf_low"] = _dcf_ev(wacc + step, perpetuity_growth - step)
-        state["dcf_high"] = _dcf_ev(wacc - step, perpetuity_growth + step)
-except Exception as e:
+        ends = sorted(dcf.dcf_valuation(fcf_projected, wacc + d, perpetuity_growth - d).enterprise_value
+                      for d in (step, -step))
+        state["dcf_low"], state["dcf_high"] = ends
+        state["dcf_company"] = company_name
+    else:  # too close to g for a range: do not leave an older one behind
+        for key in ("dcf_low", "dcf_high", "dcf_company"):
+            state.pop(key, None)
+except (ZeroDivisionError, OverflowError):
     pass
 
 # Add at the very bottom, before the footer
@@ -1029,5 +1004,5 @@ st.markdown("---")
 st.markdown("<div style='text-align: center;'>📚 <b>Need help interpreting these results?</b></div>", unsafe_allow_html=True)
 col1, col2, col3 = st.columns([1, 2, 1])
 with col2:
-    if st.button("📖 Open User Guide", use_container_width=True):
+    if st.button("📖 Open User Guide", width="stretch"):
         st.switch_page("pages/user_guide.py")

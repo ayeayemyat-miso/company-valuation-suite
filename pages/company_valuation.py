@@ -3,6 +3,7 @@ reverse DCF -> comps -> per-share football field. All maths lives in the valuati
 import dataclasses
 import os
 import sys
+from datetime import date
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -11,15 +12,38 @@ import streamlit as st
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from valuation import checks, comps, data, dcf, defaults, drivers, market, reverse  # noqa: E402
+from shared_utils import keep_inputs  # noqa: E402
 
 st.set_page_config(page_title="Company Valuation", page_icon="🏦", layout="wide")
+keep_inputs("cv", lambda key: key.startswith("cv_"))
 
 
 # ------------------------------------------------------------------ data loading
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def _live(ticker: str) -> dict:
-    from dataclasses import asdict
-    return asdict(data.fetch_live(ticker))
+    return dataclasses.asdict(data.fetch_live(ticker))
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _peer_live(ticker: str) -> dict:
+    p = data.fetch_peer(ticker)
+    if p.ev_ebitda is None and p.ev_revenue is None:
+        raise RuntimeError("no usable multiples")  # raised, so a failed download is not cached
+    return dataclasses.asdict(p)
+
+
+def load_peers(tickers, saved):
+    """Saved multiples when available, otherwise a live download. Returns (peers, failed tickers)."""
+    have, out, failed = {p.ticker: p for p in saved}, [], []
+    for t in tickers:
+        if t in have:
+            out.append(have[t])
+            continue
+        try:
+            out.append(data.PeerMultiples(**_peer_live(t)))
+        except Exception:
+            failed.append(t)
+    return out, failed
 
 
 @st.cache_data(ttl=12 * 3600, show_spinner=False)
@@ -44,9 +68,17 @@ def load_company(ticker: str, live: bool):
 
 def pct_input(label, value, key, step=0.5, help=None, min_value=-100.0, max_value=200.0):
     """Number input shown in % but returning a decimal."""
-    v = st.number_input(label, value=round(value * 100, 2), step=step, format="%.2f",
-                        key=key, help=help, min_value=min_value, max_value=max_value)
+    shown = round(value * 100, 2)
+    v = st.number_input(label, value=shown, step=step, format="%.2f", key=key, help=help,
+                        min_value=min(min_value, shown), max_value=max(max_value, shown))
     return v / 100
+
+
+def years_since(start, end):
+    try:
+        return max((date.fromisoformat(end) - date.fromisoformat(start)).days / 365.25, 0)
+    except ValueError:
+        return 0
 
 
 def fmt(x, d=0):
@@ -62,12 +94,14 @@ snap_tickers = data.list_snapshots()
 c1, c2, c3 = st.columns([2, 2, 1])
 with c1:
     pick = st.selectbox("Example companies (saved data, always available)", snap_tickers,
-                        index=snap_tickers.index("TSLA") if "TSLA" in snap_tickers else 0)
+                        index=snap_tickers.index("RYA.IR") if "RYA.IR" in snap_tickers else 0, key="cv_pick",
+                        on_change=lambda: st.session_state.update(cv_typed=""))
 with c2:
-    typed = st.text_input("…or any listed ticker (Yahoo Finance symbol, e.g. NVDA, GL9.IR, ULVR.L)").strip().upper()
+    typed = st.text_input("…or any listed ticker (Yahoo Finance symbol, e.g. NVDA, GL9.IR, ULVR.L)",
+                          key="cv_typed").strip().upper()
 with c3:
     st.write("")
-    refresh = st.checkbox("Live data", value=False,
+    refresh = st.checkbox("Live data", value=False, key="cv_live",
                           help="Download fresh data for the example company instead of the saved snapshot.")
 
 ticker = typed or pick
@@ -88,10 +122,11 @@ if not hist or latest is None or not latest.revenue:
 ccy = cd.currency
 st.subheader(f"{cd.name} ({cd.ticker})")
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Share price", f"{fmt(cd.price, 2)} {ccy}")
-m2.metric("Market cap", f"{fmt(cd.market_cap)}m {ccy}")
-m3.metric("Shares outstanding", f"{fmt(cd.shares, 1)}m")
-m4.metric("Sector", cd.sector or "n/a", cd.industry or None, delta_color="off")
+m1.metric(f"Share price ({ccy})", fmt(cd.price, 2))
+m2.metric(f"Market cap ({ccy} m)", fmt(cd.market_cap))
+m3.metric("Shares (m)", fmt(cd.shares, 1),
+          help="All share classes. Basic shares (market cap / price). Unvested stock awards and options are not added.")
+m4.markdown(f"<small>Sector</small>  \n**{cd.sector or 'n/a'}**  \n{cd.industry or ''}", unsafe_allow_html=True)
 st.caption(f"Source: {cd.source}. Data as of {cd.as_of}; latest balance sheet {cd.balance_sheet_date}. "
            f"All amounts in millions of {ccy}"
            + (f" (statements converted from {cd.financial_currency} at {cd.fx_rate:.4f})"
@@ -99,9 +134,16 @@ st.caption(f"Source: {cd.source}. Data as of {cd.as_of}; latest balance sheet {c
 
 for w in checks.model_fit_warnings(cd.sector, cd.industry):
     st.error("⚠️ " + w)
+if checks.is_financial(cd.sector, cd.industry) and not st.checkbox(
+        "Show the DCF anyway (the result is not meaningful for this company)", key=f"cv_{cd.ticker}_force"):
+    st.stop()
+if note := checks.mixed_industry_note(cd.industry):
+    st.warning("⚠️ " + note)
 if cd.missing:
     st.warning("Not found in the data source: " + ", ".join(cd.missing)
-               + ". Placeholder values are used below; please check them.")
+               + ". The assumptions below use what is available or a placeholder; please check them.")
+if cd.notes:
+    st.caption("ℹ️ " + "; ".join(cd.notes) + ".")
 
 with st.expander("📜 Historical financials", expanded=False):
     rows = {}
@@ -116,16 +158,19 @@ with st.expander("📜 Historical financials", expanded=False):
             "Unlevered FCF": ufcf,
         }
     st.dataframe(pd.DataFrame(rows).style.format("{:,.1f}", na_rep="n/a"), width="stretch")
-    st.caption("Unlevered FCF = EBIT x (1 - tax rate) + D&A - CapEx - investment in working capital. "
+    st.caption("Unlevered FCF = EBIT x (1 - tax rate, no tax on a loss) + D&A - CapEx - investment in working capital. "
                "CapEx and working capital investment are shown as positive when cash goes out.")
 
 # ------------------------------------------------------------------ 2. assumptions
 rf = _rf(ccy)
 dflt = defaults.derive_defaults(cd, rf.rate)
-k = f"{cd.ticker}_"  # widget keys per company, so defaults reload when the company changes
+# Keys per company AND data source, so the defaults reload when either one changes.
+k = f"cv_{st.session_state.get('resets_cv', 0)}_{cd.ticker}_{'live' if typed or refresh else 'saved'}_{cd.as_of}_"
 
 st.header("① Assumptions")
 st.caption("Defaults come from the company's own history and analyst consensus. Change any of them.")
+st.button("↩️ Reset to the defaults", help="Your changes are kept while you visit other pages; this drops them.",
+          on_click=lambda: st.session_state.update(resets_cv=st.session_state.get("resets_cv", 0) + 1))
 a1, a2, a3 = st.columns(3)
 with a1:
     st.markdown("**Revenue growth**")
@@ -179,6 +224,7 @@ debt = cd.debt or 0
 mi = cd.minority_interest or 0
 shares = cd.shares or 0
 equity_mv = cd.market_cap or (cd.price or 0) * shares
+capital = equity_mv + debt
 ke = dcf.cost_of_equity(rf_v, beta, erp)
 try:
     w = dcf.wacc(ke, kd, tax, equity_mv, debt)
@@ -191,10 +237,12 @@ st.header("② Discounted cash flow")
 st.markdown(
     f"**Cost of equity** = Rf + β × ERP = {rf_v:.2%} + {beta:.2f} × {erp:.2%} = **{ke:.2%}**  \n"
     f"**WACC** = E/(D+E) × Ke + D/(D+E) × Kd × (1 − t) = "
-    f"{equity_mv / (equity_mv + debt):.1%} × {ke:.2%} + {debt / (equity_mv + debt):.1%} × {kd:.2%} × (1 − {tax:.1%}) "
-    f"= **{w:.2%}**  \n"
-    f"<small>Weights use market capitalisation ({fmt(equity_mv)}m) and book value of total debt incl. leases "
-    f"({fmt(debt)}m) as a proxy for its market value.</small>", unsafe_allow_html=True)
+    + (f"{equity_mv / capital:.1%} × {ke:.2%} + {debt / capital:.1%} × {kd:.2%} × (1 − {tax:.1%}) "
+       if capital > 0 else "Ke, because market cap and debt are missing, ")
+    + f"= **{w:.2%}**  \n"
+    f"<small>Weights use market capitalisation ({fmt(equity_mv)}m) and the book value of total debt as reported by "
+    f"Yahoo Finance ({fmt(debt)}m) as a proxy for its market value. Yahoo includes leases for some companies "
+    f"but not for all.</small>", unsafe_allow_html=True)
 
 table = pd.DataFrame({str(r.year): {
     "Revenue growth %": g * 100, "Revenue": r.revenue, "EBIT margin %": m * 100, "EBIT": r.ebit,
@@ -211,6 +259,8 @@ if w <= tg:
     st.stop()
 
 res = dcf.dcf_valuation(fcfs, w, tg, mid_year=mid_year, final_ebitda=fc[-1].ebitda, **bridge)
+saved_peers = ", ".join(p.ticker for p in cd.peers) or ", ".join(
+    p.ticker for p in getattr(data.load_snapshot(cd.ticker), "peers", []))
 table.loc["Discount factor"] = res.discount_factors
 table.loc["PV of FCF"] = res.pv_fcfs
 st.dataframe(table.style.format("{:,.2f}", subset=pd.IndexSlice[["Discount factor"], :])
@@ -219,7 +269,7 @@ st.dataframe(table.style.format("{:,.2f}", subset=pd.IndexSlice[["Discount facto
 st.caption("Discount factor = 1 / (1 + WACC)^t" + (" with t = 0.5, 1.5, … (mid-year convention)." if mid_year
                                                     else " with t = 1, 2, …"))
 
-upside = res.value_per_share / cd.price - 1 if cd.price else None
+upside = res.value_per_share / cd.price - 1 if cd.price and res.value_per_share > 0 else None
 b1, b2 = st.columns([3, 2])
 with b1:
     st.markdown(f"""
@@ -236,14 +286,42 @@ with b1:
 | ÷ Shares outstanding (m) | {shares:,.1f} |
 """)
 with b2:
-    st.metric("DCF value per share", f"{res.value_per_share:,.2f} {ccy}",
+    st.metric(f"DCF value per share ({ccy})", f"{res.value_per_share:,.2f}",
               f"{upside:+.1%} vs price {cd.price:,.2f}" if upside is not None else None)
+    years_ago = years_since(cd.balance_sheet_date, cd.as_of)
+    st.caption(f"Value at the last fiscal year-end ({cd.balance_sheet_date}), not at today's date."
+               + (f" Rolled forward at the cost of equity to {cd.as_of} it would be about "
+                  f"**{res.value_per_share * (1 + ke) ** years_ago:,.2f} {ccy}** "
+                  f"({(1 + ke) ** years_ago - 1:+.1%}), before any dividends paid since then."
+                  if years_ago and res.value_per_share > 0 else ""))
     st.metric("Terminal value share of EV", f"{res.tv_share_of_ev:.0%}")
     if res.implied_exit_multiple:
         st.metric(f"Implied exit EV/EBITDA ({fc[-1].year})", f"{res.implied_exit_multiple:.1f}x",
-                  help="Terminal value divided by final-year EBITDA. Compare with peer multiples below.")
+                  help="Terminal value at the end of the final year divided by final-year EBITDA. Compare with peer multiples below.")
 
-for wmsg in checks.assumption_warnings(w, tg, res.tv_share_of_ev, fcfs):
+# CapEx far from D&A in the terminal year means heavy investment (or none) forever: show what that is worth.
+if da > 0 and capex > 0 and not 0.9 <= capex / da <= 1.5:
+    alt = drivers.terminal_year_fcf(fc[-1], dataclasses.replace(d, capex_pct_revenue=1.1 * da), tg)
+    alt_v = dcf.dcf_valuation(fcfs, w, tg, mid_year=mid_year, terminal_fcf=alt, **bridge).value_per_share
+    if abs(alt_v - res.value_per_share) > 0.1 * abs(res.value_per_share):
+        st.info(f"**Terminal CapEx matters here.** The model keeps CapEx at {capex:.1%} of revenue forever, against D&A of "
+                f"{da:.1%} ({capex / da:.1f}x). If CapEx settled at 1.1x D&A after {fc[-1].year} (an illustration, with growth "
+                f"unchanged), the value would be **{alt_v:,.2f} {ccy}** per share instead of {res.value_per_share:,.2f}."
+                + (" D&A can include amortisation of acquired intangibles, which needs no CapEx, so the lower CapEx may be "
+                   "right." if capex < da else ""))
+
+peer_text = st.text_input(
+    "Peer companies (Yahoo Finance tickers, separated by commas)", value=saved_peers, key=k + "peers",
+    placeholder="e.g. AMD, INTC, AVGO, QCOM", help="Used for the exit-multiple check and the comps in section ④.")
+peer_tickers = list(dict.fromkeys(t.strip().upper() for t in peer_text.split(",") if t.strip()))[:8]
+with st.spinner("Loading peers…"):
+    peers, failed_peers = load_peers(peer_tickers, cd.peers)
+if failed_peers:
+    st.warning("No multiples found for: " + ", ".join(failed_peers))
+
+for wmsg in (checks.assumption_warnings(w, tg, res.tv_share_of_ev, fcfs)
+             + checks.plausibility_warnings(res.value_per_share, cd.price, res.implied_exit_multiple,
+                                            [p.ev_ebitda for p in peers])):
     st.warning("⚠️ " + wmsg)
 
 # sensitivity
@@ -289,9 +367,8 @@ else:
                           delta_color="off")
     st.caption("How to read it: if the implied growth or margin is far above the company's history and peers, "
                "the price assumes a lot of future success. If the market-implied return is below your WACC, "
-               "the shares look expensive on your forecast; above it, cheap. Faster growth does not always "
-               "raise the value: when CapEx and working capital absorb more cash than the growth adds, "
-               "value can fall as growth rises.")
+               "the shares look expensive on your forecast; above it, cheap. The growth rate applies to the "
+               "forecast years only; after that, revenue grows at your perpetuity rate.")
 
     # growth x margin grid: which combinations justify the price?
     st.subheader("Which growth and margin combinations justify the price?")
@@ -316,25 +393,29 @@ else:
 st.header("④ Comparable companies and football field")
 ebitda_ltm = (latest.ebit or 0) + (latest.d_and_a or 0)
 bars = []
-dcf_lo = dcf.dcf_valuation(fcfs, w + 0.005, tg - 0.005, mid_year=mid_year, **bridge).value_per_share
-dcf_hi = dcf.dcf_valuation(fcfs, w - 0.005, tg + 0.005, mid_year=mid_year, **bridge).value_per_share
-bars.append(comps.Bar("DCF", dcf_lo, dcf_hi, "WACC ±0.5%, terminal growth ±0.5%"))
+if w - 0.005 > tg + 0.005:
+    dcf_lo = dcf.dcf_valuation(fcfs, w + 0.005, tg - 0.005, mid_year=mid_year, **bridge).value_per_share
+    dcf_hi = dcf.dcf_valuation(fcfs, w - 0.005, tg + 0.005, mid_year=mid_year, **bridge).value_per_share
+    bars.append(comps.Bar("DCF", min(dcf_lo, dcf_hi), max(dcf_lo, dcf_hi), "WACC ±0.5%, terminal growth ±0.5%"))
+else:
+    st.warning("⚠️ WACC and terminal growth are within 1 percentage point, so no reliable DCF range can be shown.")
 
-if cd.peers:
+if peers:
     peer_df = pd.DataFrame([{"Ticker": p.ticker, "Name": p.name, "EV/EBITDA": p.ev_ebitda,
-                             "EV/Revenue": p.ev_revenue, "P/E": p.pe} for p in cd.peers])
+                             "EV/Revenue": p.ev_revenue, "P/E": p.pe} for p in peers])
     st.dataframe(peer_df.style.format({"EV/EBITDA": "{:.1f}x", "EV/Revenue": "{:.2f}x", "P/E": "{:.1f}x"},
                                       na_rep="n/a"), width="stretch", hide_index=True)
-    st.caption("Trailing multiples from Yahoo Finance. Negative or missing multiples are excluded. "
-               "Ranges use the 25th-75th percentile of peers, so one outlier cannot stretch the bar.")
+    st.caption(f"Trailing multiples from Yahoo Finance, applied to {cd.ticker}'s fiscal {latest.year} figures. "
+               "For a growing company this gives a somewhat low range. Negative or missing multiples are excluded. "
+               "Peers that report in another currency are recalculated at spot FX. Ranges use the 25th-75th percentile of peers, so one outlier cannot stretch the bar.")
     for name, attr, metric, mname in [("EV/EBITDA", "ev_ebitda", ebitda_ltm, f"EBITDA {latest.year}"),
                                       ("EV/Revenue", "ev_revenue", latest.revenue, f"revenue {latest.year}")]:
-        s = comps.multiple_stats(name, [getattr(p, attr) for p in cd.peers])
+        s = comps.multiple_stats(name, [getattr(p, attr) for p in peers])
         bar = comps.implied_bar(s, metric, mname, **bridge) if s else None
         if bar:
             bars.append(bar)
 else:
-    st.info("No peer data for this company. Comps bars are left out.")
+    st.info("Enter peer tickers above (at least two) to add comparable-company ranges.")
 
 if cd.week52_low and cd.week52_high:
     bars.append(comps.Bar("52-week trading range", cd.week52_low, cd.week52_high, "Market price, last 12 months"))
@@ -346,7 +427,7 @@ fig = go.Figure()
 for b in reversed(bars):
     fig.add_trace(go.Bar(y=[b.label], x=[b.high - b.low], base=[b.low], orientation="h",
                          marker_color="#1f4e79" if b.label == "DCF" else "#8eaccd",
-                         text=f"{b.low:,.0f} – {b.high:,.0f}", textposition="inside",
+                         text=f"{b.low:,.0f} – {b.high:,.0f}", textposition="auto",
                          hovertemplate=f"{b.label}<br>{b.low:,.2f} – {b.high:,.2f} {ccy}<br>{b.note}<extra></extra>",
                          showlegend=False))
 if cd.price:

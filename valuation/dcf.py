@@ -25,13 +25,16 @@ def wacc(cost_equity: float, pre_tax_cost_debt: float, tax_rate: float,
 
 def unlevered_fcf(ebit: float, tax_rate: float, d_and_a: float,
                   capex: float, nwc_investment: float) -> float:
-    """UFCF = EBIT * (1 - t) + D&A - CapEx - increase in net working capital.
+    """UFCF = EBIT - tax + D&A - CapEx - increase in net working capital.
+
+    tax = EBIT * t, and zero in a loss-making year: a loss does not bring a cash refund.
+    (Carrying losses forward against later profits is not modelled.)
 
     capex and nwc_investment are positive numbers when cash goes OUT.
     (A cash flow statement shows the opposite sign: there, a positive
     "change in working capital" is a cash inflow, i.e. nwc_investment < 0.)
     """
-    return ebit * (1 - tax_rate) + d_and_a - capex - nwc_investment
+    return ebit - max(0.0, ebit) * tax_rate + d_and_a - capex - nwc_investment
 
 
 def discount_factors(rate: float, n_years: int, mid_year: bool = False) -> List[float]:
@@ -66,13 +69,17 @@ class DCFResult:
 def dcf_valuation(fcfs: Sequence[float], rate: float, growth: float, *,
                   cash: float = 0.0, debt: float = 0.0, other_claims: float = 0.0,
                   shares: float = 1.0, mid_year: bool = False,
-                  final_ebitda: float | None = None) -> DCFResult:
+                  final_ebitda: float | None = None,
+                  terminal_fcf: float | None = None) -> DCFResult:
     """Enterprise value from explicit FCFs plus a perpetuity-growth terminal value,
     then bridge to equity value and value per share.
 
     equity = EV + cash - debt - other_claims (minority interest, preferred, ...).
     The perpetuity-growth terminal value is discounted with the final year's discount
-    factor. With the mid-year convention cash flows arrive mid-year, so the Gordon value
+    factor. terminal_fcf is the cash flow of year n+1; when it is not given it is taken as
+    FCF_n * (1 + g). Pass it when growth in year n differs from g, because working capital
+    tied up by fast growth in year n would otherwise be assumed to continue forever.
+    With the mid-year convention cash flows arrive mid-year, so the Gordon value
     of the flows from year n+1 sits at n - 0.5 and uses that same factor.
     """
     fcfs = list(fcfs)
@@ -83,11 +90,18 @@ def dcf_valuation(fcfs: Sequence[float], rate: float, growth: float, *,
         raise ValueError("Share count must be positive.")
     dfs = discount_factors(rate, n, mid_year)
     pv = [f * d for f, d in zip(fcfs, dfs)]
-    tv = gordon_terminal_value(fcfs[-1], rate, growth)
+    if terminal_fcf is None:
+        tv = gordon_terminal_value(fcfs[-1], rate, growth)
+    else:
+        if rate <= growth:
+            raise ValueError("Discount rate must be greater than the perpetuity growth rate.")
+        tv = terminal_fcf / (rate - growth)
     pv_tv = tv * dfs[-1]
     ev = sum(pv) + pv_tv
     equity = ev + cash - debt - other_claims
-    exit_multiple = tv / final_ebitda if final_ebitda and final_ebitda > 0 else None
+    # A mid-year Gordon value sits at n - 0.5; an exit multiple is paid at year-end n, so roll it half a year.
+    tv_year_end = tv * (1 + rate) ** 0.5 if mid_year else tv
+    exit_multiple = tv_year_end / final_ebitda if final_ebitda and final_ebitda > 0 else None
     return DCFResult(
         fcfs=fcfs, discount_factors=dfs, pv_fcfs=pv, sum_pv_fcf=sum(pv),
         terminal_value=tv, pv_terminal_value=pv_tv, enterprise_value=ev,

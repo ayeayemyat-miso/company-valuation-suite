@@ -53,10 +53,13 @@ def derive_defaults(cd: CompanyData, risk_free: float) -> Defaults:
     #     otherwise the historical CAGR. Later years fade towards terminal growth.
     est1, est2 = cd.revenue_estimates.get("0y"), cd.revenue_estimates.get("+1y")
     g1 = g2 = None
+    rejected = ""
     if est1 and base:
         g1 = est1 / base - 1
         g2 = est2 / est1 - 1 if est2 else g1
         if not (-0.3 < g1 < 0.6 and -0.3 < g2 < 0.6):
+            rejected = (f"Expected revenue growth ({g1:.0%}, then {g2:.0%}) was NOT used because it is outside "
+                        "-30% to +60%, which one-off effects can cause. ")
             g1 = g2 = None
         else:
             why["growth"] = "Years 1-2: analyst consensus revenue; years 3-5 fade to terminal growth."
@@ -67,7 +70,8 @@ def derive_defaults(cd: CompanyData, risk_free: float) -> Defaults:
         else:
             cagr = 0.03
         g1 = g2 = _clamp(cagr, -0.10, 0.25)
-        why["growth"] = (f"Historical revenue CAGR {cagr:.1%} (capped at -10%/+25%); "
+        why["growth"] = (rejected + f"Historical revenue CAGR {cagr:.1%}"
+                         + (f", limited to {g1:.0%}" if g1 != cagr else "") + "; "
                          "years 3-5 fade to terminal growth.")
 
     # --- profitability and reinvestment: averages of the last 3 years
@@ -86,8 +90,10 @@ def derive_defaults(cd: CompanyData, risk_free: float) -> Defaults:
     nwc_vals = _vals(cd, "nwc_investment")
     d_rev = sum(b.revenue - a.revenue for a, b in zip(hist[-4:-1], hist[-3:]) if a.revenue and b.revenue)
     if nwc_vals and d_rev > 0:
-        nwc = _clamp(sum(nwc_vals) / d_rev, -0.3, 0.3)
-        why["nwc"] = "Working capital investment over the last 3 years divided by revenue growth (kept within -30%/+30%)."
+        raw = sum(nwc_vals) / d_rev
+        nwc = _clamp(raw, -0.3, 0.3)
+        why["nwc"] = ("Working capital investment over the last 3 years divided by the revenue increase"
+                      + (f": {raw:.0%}, limited to {nwc:.0%}." if nwc != raw else "."))
     else:
         nwc = 0.05
         why["nwc"] = "Revenue did not grow in the last 3 years, so history gives no ratio: 5% placeholder."
@@ -97,8 +103,10 @@ def derive_defaults(cd: CompanyData, risk_free: float) -> Defaults:
 
     ie = hist[-1].interest_expense
     if ie and cd.debt and cd.debt > 0:
-        kd = _clamp(ie / cd.debt, risk_free, risk_free + 0.06)
-        why["kd"] = "Latest interest expense / total debt (kept between Rf and Rf + 6%)."
+        raw = ie / cd.debt
+        kd = _clamp(raw, risk_free, risk_free + 0.06)
+        why["kd"] = ("Latest interest expense / total debt"
+                     + (f": {raw:.1%}, moved to {kd:.1%} to stay between Rf and Rf + 6%." if kd != raw else "."))
     else:
         kd = risk_free + 0.015
         why["kd"] = "No interest data: Rf + 1.5% placeholder."

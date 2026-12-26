@@ -23,9 +23,9 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 - **WACC from data:** risk-free rate from FRED (US 10Y Treasury) or the ECB (euro area AAA 10Y), CAPM cost of equity, cost of debt from interest expense / debt, market-value weights.
 - **DCF:** mid-year convention option, perpetuity-growth terminal value, implied exit EV/EBITDA, terminal value share of EV, WACC x growth sensitivity table.
 - **Reverse DCF:** the revenue growth, final-year EBIT margin or discount rate that the current share price implies (each solved with the other assumptions held fixed), plus a growth x margin grid that shows which combinations justify the price.
-- **Comps:** peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
+- **Comps:** saved peers for the example companies, or type your own peer tickers for any company; peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
 - **Football field on a per-share basis:** DCF, comps, 52-week range and analyst targets against the current price.
-- **Guardrails:** warnings for growth above GDP or WACC, a terminal value above 75% of EV, non-positive final FCF, and banks/insurers (where an FCFF DCF is not appropriate).
+- **Guardrails:** warnings for growth above GDP or WACC, a terminal value above 75% of EV, non-positive final FCF, a terminal value that is far from peer multiples, a result far from the share price, and banks/insurers (the DCF is hidden unless you ask for it, because an FCFF DCF is not appropriate).
 - Currency handling: values are shown in the trading currency; statements in another currency are converted at spot FX.
 
 ### 📚 Step-by-step tools (Tesla FY2023 case study)
@@ -34,9 +34,8 @@ The pages below walk through each method with the formulas and numbers shown. Th
 ### 1️⃣ Beginner: Enterprise Value & Multiples
 - Calculate Enterprise Value (EV) using: `EV = Market Cap + Debt - Cash`
 - Compute valuation multiples: EV/Revenue, EV/EBITDA (LTM & FY1)
-- 52-week EV range analysis (High/Low/Average)
-- Auto-fetch live stock data from Yahoo Finance
-- Upload custom CSV for historical data
+- 52-week EV range
+- Fixed Tesla case study, any ticker (price and financials of the same company), or your own price CSV
 
 ### 2️⃣ Intermediate: Comparable Company Analysis (Comps)
 - Value any company using peer multiples
@@ -44,7 +43,7 @@ The pages below walk through each method with the formulas and numbers shown. Th
 - Calculate EV/Revenue and EV/EBITDA for each peer
 - Generate statistics: High, Mean, Median, Low
 - Apply peer multiples to target company
-- Sample data pre-loaded for immediate testing
+- Two sample peers (BYD, General Motors) with FY2023 figures; multiples of loss-making peers are shown as n/a and left out of the statistics
 
 ### 3️⃣ Advanced: Discounted Cash Flow (DCF) Model
 - Full DCF valuation with 5-year projections
@@ -52,13 +51,12 @@ The pages below walk through each method with the formulas and numbers shown. Th
 - Free Cash Flow projections
 - Terminal Value using perpetuity growth
 - Sensitivity analysis table (WACC vs Growth Rate)
-- Export results to Excel or CSV
 - Default inputs reproduce a Tesla (FY2023) case-study DCF built in Excel; the app matches its result of $132.86 per share
 
 ### 4️⃣ Football Field
-- Combine all three valuation methods
-- Visualize valuation ranges
-- Automatic interpretation and verdict
+- Shows the ranges saved by the pages above, or the full Tesla case study with one click
+- Warns when the saved results belong to different companies
+- The 52-week range is shown for reference, not counted as a valuation method
 - Results are kept per browser session, so visitors never overwrite each other's numbers
 
 ### 5️⃣ User Guide
@@ -77,7 +75,6 @@ The pages below walk through each method with the formulas and numbers shown. Th
 | NumPy | Numerical calculations |
 | Plotly | Interactive charts |
 | yfinance | Live stock data |
-| OpenPyXL | Excel export |
 
 ## 🚀 Installation & Running Locally
 
@@ -113,7 +110,7 @@ pytest
 ## 🗂️ Project structure
 
 ```
-valuation/            calculation engine (no Streamlit): dcf, drivers, reverse, comps, defaults, checks, data, market
+valuation/            calculation engine (no Streamlit): dcf, drivers, reverse, comps, defaults, checks, data, market, case_study
 pages/                Streamlit pages (company_valuation.py is the main tool)
 tests/                unit tests
 scripts/              build_snapshots.py refreshes the saved example data
@@ -121,6 +118,15 @@ data/snapshots/       saved company data (JSON)
 ```
 
 Refresh the example data: `python -m scripts.build_snapshots`
+
+## ⚖️ Known limits
+
+- The value is as of the last fiscal year-end, not today. The app also shows an estimate rolled forward at the cost of equity; the difference can exceed 10% when the year-end was almost a year ago.
+- CapEx stays at its 3-year average share of revenue in the terminal year. For companies in a heavy investment phase this lowers the value a lot (Microsoft, Ryanair and Tesla among the examples). When CapEx is far from D&A, the app shows what the value would be with CapEx at 1.1x D&A.
+- Long-term investments, and leases that Yahoo leaves out of total debt, are not in the equity bridge.
+- A loss-making year pays no tax, and losses are not carried forward against later profits.
+- Peer multiples are trailing, while the company's own figures are for its last fiscal year.
+- Shares are basic (all classes); stock options and unvested awards are not added.
 
 ## 📡 Data sources
 

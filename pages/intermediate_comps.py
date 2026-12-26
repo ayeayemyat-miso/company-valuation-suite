@@ -1,8 +1,16 @@
-import streamlit as st
-import pandas as pd
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import uuid
+
 import numpy as np
-import statistics
-from io import StringIO
+import pandas as pd
+import streamlit as st
+
+from shared_utils import keep_inputs  # noqa: E402
+from valuation import case_study as cs  # noqa: E402
 
 st.set_page_config(page_title="Comparable Company Analysis", layout="wide")
 
@@ -175,6 +183,12 @@ h1, h2, h3, h4 {
     background-color: white;
     border-radius: 12px;
 }
+[data-testid="stSidebar"] :is(h1, h2, h3) :is(span, div) {
+    color: white !important;
+}
+.stButton button p {
+    color: white !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -193,47 +207,28 @@ st.markdown("---")
 # ============================================================================
 # INITIALIZE SESSION STATE WITH DEFAULT SAMPLE DATA
 # ============================================================================
-def get_default_peers():
-    """Return default sample peer data"""
-    return [
-        {
-            "Company Name": "BYD (Sample)",
-            "Market Cap (M)": 80840,
-            "Total Debt (M)": 15000,
-            "Cash (M)": 12000,
-            "LTM Revenue (M)": 96773,
-            "LTM EBITDA (M)": 13558,
-            "Enterprise Value (M)": 80840 + 15000 - 12000,  # 83840
-            "EV/Rev LTM": (80840 + 15000 - 12000) / 96773,
-            "EV/EBITDA LTM": (80840 + 15000 - 12000) / 13558
-        },
-        {
-            "Company Name": "General Motors (Sample)",
-            "Market Cap (M)": 48910,
-            "Total Debt (M)": 145100,
-            "Cash (M)": 25000,
-            "LTM Revenue (M)": 156000,
-            "LTM EBITDA (M)": 22000,
-            "Enterprise Value (M)": 48910 + 145100 - 25000,  # 169010
-            "EV/Rev LTM": (48910 + 145100 - 25000) / 156000,
-            "EV/EBITDA LTM": (48910 + 145100 - 25000) / 22000
-        }
-    ]
+def with_id(peer, uid=None):
+    """Widgets are keyed by this id, so deleting a peer cannot shift values onto its neighbour."""
+    return {**peer, "id": uid or uuid.uuid4().hex[:8]}
 
-def get_default_target():
-    """Return default sample target company data"""
-    return {
-        "Company Name": "Tesla Inc (Sample)",
-        "LTM Revenue (M)": 96773,
-        "LTM EBITDA (M)": 13558
-    }
+
+def get_default_peers():
+    return [with_id(p) for p in cs.sample_peers()]
+
+
+def x(v):
+    """Multiple for display; missing or not meaningful -> n/a."""
+    return "n/a" if v is None or v != v else f"{v:.2f}x"
+
 
 # Initialize session state
 if "manual_peers" not in st.session_state:
     st.session_state.manual_peers = get_default_peers()
 
-if "target_company" not in st.session_state:
-    st.session_state.target_company = get_default_target()
+TARGET = {"target_name": cs.NAME, "target_revenue": cs.REVENUE, "target_ebitda": cs.EBITDA}
+keep_inputs("comps", lambda key: key in TARGET)
+for key, value in TARGET.items():
+    st.session_state.setdefault(key, value)
 
 # ============================================================================
 # SIDEBAR - PEER DATA INPUT METHODS
@@ -275,21 +270,8 @@ with st.sidebar:
         submitted = st.form_submit_button("➕ Add Peer Company")
         
         if submitted and company_name:
-            ev = market_cap + total_debt - cash
-            ev_rev = ev / revenue if revenue > 0 else 0
-            ev_ebitda = ev / ebitda if ebitda > 0 else 0
-            
-            st.session_state.manual_peers.append({
-                "Company Name": company_name,
-                "Market Cap (M)": market_cap,
-                "Total Debt (M)": total_debt,
-                "Cash (M)": cash,
-                "LTM Revenue (M)": revenue,
-                "LTM EBITDA (M)": ebitda,
-                "Enterprise Value (M)": ev,
-                "EV/Rev LTM": ev_rev,
-                "EV/EBITDA LTM": ev_ebitda
-            })
+            st.session_state.manual_peers.append(
+                with_id(cs.make_peer(company_name, market_cap, total_debt, cash, revenue, ebitda)))
             st.success(f"✅ Added {company_name}")
             st.rerun()
     
@@ -305,38 +287,32 @@ with st.sidebar:
         
         uploaded_file = st.file_uploader("Choose CSV file", type="csv")
         
-        if uploaded_file:
+        # A button, not "on upload": the file stays attached, so loading it on every run would loop forever.
+        if uploaded_file and st.button("📥 Replace peers with this file", width="stretch"):
+            required = ["Company Name", "Market Cap (M)", "Total Debt (M)", "Cash (M)", "LTM Revenue (M)", "LTM EBITDA (M)"]
             try:
-                df = pd.read_csv(uploaded_file)
-                required_cols = ["Company Name", "Market Cap (M)", "Total Debt (M)", "Cash (M)", "LTM Revenue (M)", "LTM EBITDA (M)"]
-                
-                if all(col in df.columns for col in required_cols):
-                    # Clear existing and add from CSV
-                    new_peers = []
-                    for _, row in df.iterrows():
-                        ev = row["Market Cap (M)"] + row["Total Debt (M)"] - row["Cash (M)"]
-                        ev_rev = ev / row["LTM Revenue (M)"] if row["LTM Revenue (M)"] > 0 else 0
-                        ev_ebitda = ev / row["LTM EBITDA (M)"] if row["LTM EBITDA (M)"] > 0 else 0
-                        
-                        new_peers.append({
-                            "Company Name": row["Company Name"],
-                            "Market Cap (M)": row["Market Cap (M)"],
-                            "Total Debt (M)": row["Total Debt (M)"],
-                            "Cash (M)": row["Cash (M)"],
-                            "LTM Revenue (M)": row["LTM Revenue (M)"],
-                            "LTM EBITDA (M)": row["LTM EBITDA (M)"],
-                            "Enterprise Value (M)": ev,
-                            "EV/Rev LTM": ev_rev,
-                            "EV/EBITDA LTM": ev_ebitda
-                        })
-                    
-                    st.session_state.manual_peers = new_peers
-                    st.success(f"✅ Loaded {len(new_peers)} peers from CSV")
-                    st.rerun()
-                else:
-                    st.error(f"Missing columns. Need: {required_cols}")
+                df = pd.read_csv(uploaded_file, thousands=",")
+                absent = [c for c in required if c not in df.columns]
+                if absent:
+                    raise ValueError("missing columns: " + ", ".join(absent))
+                df = df[required].dropna(how="all")
+                if df.empty:
+                    raise ValueError("the file has no rows")
+                if df.isna().any().any():
+                    raise ValueError("some cells are empty")
+                numbers = df[required[1:]].apply(pd.to_numeric)  # raises on text
+                if not np.isfinite(numbers).all().all():
+                    raise ValueError("some numbers are infinite")
+                if (numbers[required[1]] <= 0).any() or (numbers[required[4]] <= 0).any() or (numbers[required[2:4]] < 0).any().any():
+                    raise ValueError("market cap and revenue must be above zero; debt and cash cannot be negative "
+                                     "(EBITDA can be)")
+                df[required[1:]] = numbers.astype(float)
+                new_peers = [with_id(cs.make_peer(str(r[0]), *r[1:])) for r in df.itertuples(index=False, name=None)]
             except Exception as e:
-                st.error(f"Error reading file: {e}")
+                st.error(f"Could not load the file: {e}")
+            else:
+                st.session_state.manual_peers = new_peers
+                st.rerun()
     
     st.markdown("---")
     
@@ -345,12 +321,12 @@ with st.sidebar:
     # ========================================================================
     st.markdown("### 🗑️ Manage Peers")
     
-    if st.button("🗑️ Delete All Peers", use_container_width=True):
+    if st.button("🗑️ Delete All Peers", width="stretch"):
         st.session_state.manual_peers = []
         st.success("Deleted all peers")
         st.rerun()
     
-    if st.button("📋 Reset to Sample Peers (2 companies)", use_container_width=True):
+    if st.button("📋 Reset to Sample Peers (2 companies)", width="stretch"):
         st.session_state.manual_peers = get_default_peers()
         st.success("Reset to sample peers")
         st.rerun()
@@ -359,42 +335,21 @@ with st.sidebar:
 # FUNCTIONS
 # ============================================================================
 def calculate_peer_stats(peers_df):
-    """Calculate High, Mean, Median, Low for each multiple"""
-    stats = {}
-    
-    for multiple in ["EV/Rev LTM", "EV/EBITDA LTM"]:
-        values = peers_df[multiple].dropna().tolist()
-        if values and len(values) >= 2:
-            stats[multiple] = {
-                "High": max(values),
-                "Mean": sum(values) / len(values),
-                "Median": statistics.median(values),
-                "Low": min(values)
-            }
-        else:
-            stats[multiple] = {"High": 0, "Mean": 0, "Median": 0, "Low": 0}
-    
-    return stats
+    """High, mean, median, low per multiple; None if fewer than two peers have a meaningful one."""
+    return {m: cs.stats(peers_df[m]) for m in ["EV/Rev LTM", "EV/EBITDA LTM"]}
+
 
 def value_target_company(target_metrics, peer_stats):
-    """Apply peer multiples to target company"""
-    valuations = {}
-    
-    valuations["Based on EV/Revenue LTM"] = {
-        "High": target_metrics["LTM Revenue"] * peer_stats["EV/Rev LTM"]["High"],
-        "Mean": target_metrics["LTM Revenue"] * peer_stats["EV/Rev LTM"]["Mean"],
-        "Median": target_metrics["LTM Revenue"] * peer_stats["EV/Rev LTM"]["Median"],
-        "Low": target_metrics["LTM Revenue"] * peer_stats["EV/Rev LTM"]["Low"]
-    }
-    
-    valuations["Based on EV/EBITDA LTM"] = {
-        "High": target_metrics["LTM EBITDA"] * peer_stats["EV/EBITDA LTM"]["High"],
-        "Mean": target_metrics["LTM EBITDA"] * peer_stats["EV/EBITDA LTM"]["Mean"],
-        "Median": target_metrics["LTM EBITDA"] * peer_stats["EV/EBITDA LTM"]["Median"],
-        "Low": target_metrics["LTM EBITDA"] * peer_stats["EV/EBITDA LTM"]["Low"]
-    }
-    
-    return valuations
+    """Apply peer multiples to the target. Methods without usable multiples or metric are left out."""
+    out = {}
+    for method, metric, multiple in [("Based on EV/Revenue LTM", "LTM Revenue", "EV/Rev LTM"),
+                                     ("Based on EV/EBITDA LTM", "LTM EBITDA", "EV/EBITDA LTM")]:
+        if peer_stats[multiple] and target_metrics[metric] > 0:
+            out[method] = {k: target_metrics[metric] * v for k, v in peer_stats[multiple].items()}
+    return out
+
+
+valuations = {}
 
 # ============================================================================
 # MAIN DISPLAY
@@ -409,39 +364,27 @@ if st.session_state.manual_peers:
     
     # Display peer table with edit/delete options
     for i, peer in enumerate(st.session_state.manual_peers):
+        uid = peer["id"]
         with st.expander(f"✏️ Edit: {peer['Company Name']}"):
             col1, col2, col3 = st.columns([3, 1, 1])
             
             with col1:
-                new_name = st.text_input("Company Name", value=peer["Company Name"], key=f"name_{i}")
-                new_mc = st.number_input("Market Cap (M)", value=peer["Market Cap (M)"], step=1000, key=f"mc_{i}")
-                new_debt = st.number_input("Total Debt (M)", value=peer["Total Debt (M)"], step=1000, key=f"debt_{i}")
-                new_cash = st.number_input("Cash (M)", value=peer["Cash (M)"], step=1000, key=f"cash_{i}")
-                new_rev = st.number_input("LTM Revenue (M)", value=peer["LTM Revenue (M)"], step=1000, key=f"rev_{i}")
-                new_ebitda = st.number_input("LTM EBITDA (M)", value=peer["LTM EBITDA (M)"], step=1000, key=f"ebitda_{i}")
+                new_name = st.text_input("Company Name", value=peer["Company Name"], key=f"name_{uid}")
+                new_mc = st.number_input("Market Cap (M)", value=peer["Market Cap (M)"], step=1000.0, key=f"mc_{uid}")
+                new_debt = st.number_input("Total Debt (M)", value=peer["Total Debt (M)"], step=1000.0, key=f"debt_{uid}")
+                new_cash = st.number_input("Cash (M)", value=peer["Cash (M)"], step=1000.0, key=f"cash_{uid}")
+                new_rev = st.number_input("LTM Revenue (M)", value=peer["LTM Revenue (M)"], step=1000.0, key=f"rev_{uid}")
+                new_ebitda = st.number_input("LTM EBITDA (M)", value=peer["LTM EBITDA (M)"], step=1000.0, key=f"ebitda_{uid}")
             
             with col2:
-                if st.button("💾 Save", key=f"save_{i}"):
-                    ev = new_mc + new_debt - new_cash
-                    ev_rev = ev / new_rev if new_rev > 0 else 0
-                    ev_ebitda = ev / new_ebitda if new_ebitda > 0 else 0
-                    
-                    st.session_state.manual_peers[i] = {
-                        "Company Name": new_name,
-                        "Market Cap (M)": new_mc,
-                        "Total Debt (M)": new_debt,
-                        "Cash (M)": new_cash,
-                        "LTM Revenue (M)": new_rev,
-                        "LTM EBITDA (M)": new_ebitda,
-                        "Enterprise Value (M)": ev,
-                        "EV/Rev LTM": ev_rev,
-                        "EV/EBITDA LTM": ev_ebitda
-                    }
+                if st.button("💾 Save", key=f"save_{uid}"):
+                    st.session_state.manual_peers[i] = with_id(
+                        cs.make_peer(new_name, new_mc, new_debt, new_cash, new_rev, new_ebitda), uid)
                     st.success(f"Saved {new_name}")
                     st.rerun()
             
             with col3:
-                if st.button("🗑️ Delete", key=f"delete_{i}"):
+                if st.button("🗑️ Delete", key=f"delete_{uid}"):
                     st.session_state.manual_peers.pop(i)
                     st.success(f"Deleted {peer['Company Name']}")
                     st.rerun()
@@ -453,30 +396,32 @@ if st.session_state.manual_peers:
     st.dataframe(peers_df[display_cols].style.format({
         "Market Cap (M)": "${:,.0f}M",
         "Enterprise Value (M)": "${:,.0f}M",
-        "EV/Rev LTM": "{:.2f}x",
-        "EV/EBITDA LTM": "{:.2f}x"
-    }), use_container_width=True, hide_index=True)
+        "EV/Rev LTM": x,
+        "EV/EBITDA LTM": x
+    }), width="stretch", hide_index=True)
     
     # ========================================================================
     # PEER SELECTION FOR ANALYSIS
     # ========================================================================
     st.markdown('<div class="section-header">✅ Select Peers for Analysis</div>', unsafe_allow_html=True)
     
-    all_peers = peers_df["Company Name"].tolist()
+    st.caption("Sample peers: FY2023 statements and prices of 19 April 2024 (Yahoo Finance), BYD converted to USD. "
+               "GM's debt includes its financing arm, which raises its multiples. n/a = not meaningful, left out of the statistics.")
+    all_peers = list(zip(peers_df["id"], peers_df["Company Name"]))
     selected_peers = []
     
     cols = st.columns(4)
-    for i, peer in enumerate(all_peers):
+    for i, (uid, peer) in enumerate(all_peers):
         with cols[i % 4]:
             default_selected = True if len(all_peers) <= 5 else False
-            if st.checkbox(peer, value=default_selected, key=f"select_{peer}"):
-                selected_peers.append(peer)
+            if st.checkbox(peer, value=default_selected, key=f"select_{uid}"):
+                selected_peers.append(uid)
     
     if len(selected_peers) >= 2:
         st.markdown(f'<div class="success-box">✅ Selected {len(selected_peers)} peers for analysis</div>', unsafe_allow_html=True)
         
         # Filter selected peers
-        filtered_df = peers_df[peers_df["Company Name"].isin(selected_peers)]
+        filtered_df = peers_df[peers_df["id"].isin(selected_peers)]
         
         # Calculate statistics
         stats = calculate_peer_stats(filtered_df)
@@ -488,14 +433,11 @@ if st.session_state.manual_peers:
         for multiple, values in stats.items():
             stats_data.append({
                 "Multiple": multiple,
-                "High": f"{values['High']:.2f}x",
-                "Mean": f"{values['Mean']:.2f}x",
-                "Median": f"{values['Median']:.2f}x",
-                "Low": f"{values['Low']:.2f}x"
+                **{k: x(values[k]) if values else "n/a" for k in ("High", "Mean", "Median", "Low")}
             })
         
         stats_df = pd.DataFrame(stats_data)
-        st.dataframe(stats_df, use_container_width=True, hide_index=True)
+        st.dataframe(stats_df, width="stretch", hide_index=True)
         
         # ====================================================================
         # TARGET COMPANY INPUT
@@ -505,18 +447,11 @@ if st.session_state.manual_peers:
         col1, col2 = st.columns(2)
         
         with col1:
-            target_name = st.text_input("Company Name", value=st.session_state.target_company["Company Name"])
-            target_ltm_revenue = st.number_input("LTM Revenue ($M)", value=st.session_state.target_company["LTM Revenue (M)"], step=1000)
+            target_name = st.text_input("Company Name", key="target_name")
+            target_ltm_revenue = st.number_input("LTM Revenue ($M)", step=1000.0, key="target_revenue")
         
         with col2:
-            target_ltm_ebitda = st.number_input("LTM EBITDA ($M)", value=st.session_state.target_company["LTM EBITDA (M)"], step=500)
-        
-        # Save target to session state
-        st.session_state.target_company = {
-            "Company Name": target_name,
-            "LTM Revenue (M)": target_ltm_revenue,
-            "LTM EBITDA (M)": target_ltm_ebitda
-        }
+            target_ltm_ebitda = st.number_input("LTM EBITDA ($M)", step=500.0, key="target_ebitda")
         
         target_metrics = {
             "LTM Revenue": target_ltm_revenue,
@@ -531,6 +466,9 @@ if st.session_state.manual_peers:
         # ====================================================================
         st.markdown(f'<div class="section-header">💰 Implied Enterprise Value for {target_name}</div>', unsafe_allow_html=True)
         
+        if not valuations:
+            st.warning("No method can be applied: at least two peers need a positive multiple and the target needs "
+                       "positive revenue or EBITDA.")
         for method, values in valuations.items():
             st.markdown(f"""
             <div class="modern-card">
@@ -571,10 +509,12 @@ if st.session_state.manual_peers:
             st.markdown(f"""
             **Formula:** Implied EV = Peer Multiple × {target_name}'s Financial Metric
             
-            **Example using Median multiples:**
-            - EV/Revenue LTM Median: {stats['EV/Rev LTM']['Median']:.2f}x × ${target_ltm_revenue:,}M = **${valuations['Based on EV/Revenue LTM']['Median']:,.0f}M**
-            - EV/EBITDA LTM Median: {stats['EV/EBITDA LTM']['Median']:.2f}x × ${target_ltm_ebitda:,}M = **${valuations['Based on EV/EBITDA LTM']['Median']:,.0f}M**
             """)
+            for method, metric, multiple in [("Based on EV/Revenue LTM", target_ltm_revenue, "EV/Rev LTM"),
+                                             ("Based on EV/EBITDA LTM", target_ltm_ebitda, "EV/EBITDA LTM")]:
+                if method in valuations:
+                    st.markdown(f"- {multiple} median: {stats[multiple]['Median']:.2f}x × \\${metric:,.0f}M = "
+                                f"**\\${valuations[method]['Median']:,.0f}M**")
             
             # Show individual peer calculations
             st.markdown("### Individual Peer Calculations")
@@ -586,10 +526,10 @@ if st.session_state.manual_peers:
                     "Total Debt": f"${row['Total Debt (M)']:,.0f}M",
                     "Cash": f"${row['Cash (M)']:,.0f}M",
                     "EV": f"${row['Enterprise Value (M)']:,.0f}M",
-                    "EV/Rev": f"{row['EV/Rev LTM']:.2f}x",
-                    "EV/EBITDA": f"{row['EV/EBITDA LTM']:.2f}x"
+                    "EV/Rev": x(row['EV/Rev LTM']),
+                    "EV/EBITDA": x(row['EV/EBITDA LTM'])
                 })
-            st.dataframe(pd.DataFrame(calc_data), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(calc_data), width="stretch", hide_index=True)
         
     else:
         st.markdown(f'<div class="warning-box">⚠️ Please select at least 2 peers for meaningful statistics. Currently selected: {len(selected_peers)}</div>', unsafe_allow_html=True)
@@ -614,22 +554,14 @@ else:
         - **Upload CSV** for bulk import
         """)
 
-# Save comps range to shared state
-try:
-    import json
-    import os
-    # Load existing
-    state = st.session_state.setdefault("valuation_state", {})
-    
-    # Find min and max from valuations
-    all_values = []
-    for method, values in valuations.items():
-        all_values.extend([values["Low"], values["High"]])
-    
-    state["comps_low"] = min(all_values)
-    state["comps_high"] = max(all_values)
-except Exception as e:
-    pass
+# Save the comps range for the Football Field (or remove an old one that no longer applies)
+state = st.session_state.setdefault("valuation_state", {})
+if valuations:
+    ends = [v[k] for v in valuations.values() for k in ("Low", "High")]
+    state.update(comps_low=min(ends), comps_high=max(ends), comps_company=target_name)
+else:
+    for key in ("comps_low", "comps_high", "comps_company"):
+        state.pop(key, None)
 
 # ============================================================================
 # FOOTER
@@ -646,5 +578,5 @@ st.markdown("---")
 st.markdown("<div style='text-align: center;'>📚 <b>Need help interpreting these results?</b></div>", unsafe_allow_html=True)
 col1, col2, col3 = st.columns([1, 2, 1])
 with col2:
-    if st.button("📖 Open User Guide", use_container_width=True):
+    if st.button("📖 Open User Guide", width="stretch"):
         st.switch_page("pages/user_guide.py")

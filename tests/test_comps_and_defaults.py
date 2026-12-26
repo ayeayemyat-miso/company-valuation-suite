@@ -46,3 +46,21 @@ def test_defaults_prefer_analyst_estimates():
     d = derive_defaults(_company(revenue_estimates={"0y": 146.41, "+1y": 161.051}), risk_free=0.04)
     assert d.growth_y1 == pytest.approx(0.10) and d.growth_y2 == pytest.approx(0.10)
     assert "consensus" in d.why["growth"]
+
+
+def test_defaults_against_hand_calculation():
+    from valuation.data import CompanyData, YearData
+    from valuation.defaults import derive_defaults
+    y = lambda yr, rev, ebit, tax, da, cx, wc: YearData(yr, rev, ebit, tax, da, cx, wc, 1.0)
+    cd = CompanyData("T", debt=100, beta=1.1, history=[y(2022, 100, 10, .2, 5, 6, 1), y(2023, 100, 10, .10, 5, 7, 1),
+                                                       y(2024, 200, 40, .20, 12, 20, 4), y(2025, 400, 40, .45, 28, 60, 10)])
+    a = derive_defaults(cd, 0.04)
+    assert a.margin_start == pytest.approx((.10 + .20 + .10) / 3)
+    assert a.tax_rate == pytest.approx(0.20)                       # median, not mean or max
+    assert a.da_pct == pytest.approx((.05 + .06 + .07) / 3)
+    assert a.capex_pct == pytest.approx((.07 + .10 + .15) / 3)
+    assert a.nwc_pct_change == pytest.approx(15 / 300)
+    assert a.cost_of_debt == pytest.approx(0.04)                   # 1% of debt, lifted to the risk-free rate
+    assert a.growth_y1 == 0.25                                     # 59% CAGR, limited
+    cd.revenue_estimates = {"0y": 660, "+1y": 700}                 # +65%: outside the accepted range
+    assert "NOT used" in derive_defaults(cd, 0.04).why["growth"]

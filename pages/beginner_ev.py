@@ -1,15 +1,20 @@
-import streamlit as st
-import pandas as pd
-import yfinance as yf
-from datetime import datetime, timedelta
-import json
+"""Enterprise value and multiples, step by step."""
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from dataclasses import asdict
+
+import pandas as pd
+import streamlit as st
+
+from shared_utils import keep_inputs  # noqa: E402
+from valuation import case_study as cs, checks  # noqa: E402
+from valuation import data  # noqa: E402
 
 st.set_page_config(page_title="Enterprise Value Dashboard", layout="wide")
 
-# ============================================================================
-# CUSTOM CSS - LIGHT GREEN BACKGROUND WITH DARK TEXT IN MAIN CONTENT ONLY
-# ============================================================================
 st.markdown("""
 <style>
 /* Main background - LIGHT GREEN */
@@ -232,278 +237,150 @@ div:not(.css-1d391kg) .stNumberInput label,
 div:not([data-testid="stSidebar"]) .stNumberInput label {
     color: #1e293b !important;
 }
+[data-testid="stSidebar"] :is(h1, h2, h3) :is(span, div) {
+    color: white !important;
+}
+.stButton button p {
+    color: white !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
-# ============================================================================
-# HEADER
-# ============================================================================
-col_logo, col_title = st.columns([1, 5])
-with col_logo:
-    st.markdown("## 📊")
-with col_title:
-    st.markdown('<h1 style="color: #0d47a1;">Enterprise Value & Multiples Dashboard</h1>', unsafe_allow_html=True)
-    st.markdown('<p style="color: #1e293b; font-size: 16px;"><i>Professional valuation tool for any public company</i></p>', unsafe_allow_html=True)
+st.title("📊 Enterprise Value & Multiples")
+st.markdown("*EV = equity value + debt + minority interest − cash and short-term investments*")
 
-st.markdown("---")
+keep_inputs("ev", lambda key: key.startswith("ev_"))
+CASE, AUTO, CSV = "Tesla FY2023 case study", "Any ticker (Yahoo Finance)", "Upload price CSV"
 
-# ============================================================================
-# SIDEBAR
-# ============================================================================
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def load_ticker(ticker):
+    """Financials and one year of closes for the SAME company."""
+    return asdict(data.fetch_live(ticker)), data.fetch_closes(ticker)
+
+
 with st.sidebar:
-    st.markdown("## ⚙️ Input Parameters")
-    st.markdown("---")
-    
-    ticker = st.text_input("📌 Company Ticker", "TSLA").upper()
-    
-    st.markdown("### 💰 Capital Structure")
-    diluted_shares = st.number_input("Diluted Shares (millions)", value=3179, step=10)
-    total_debt = st.number_input("Total Debt ($M)", value=0, step=1000)
-    cash = st.number_input("Cash & Equivalents ($M)", value=16398, step=1000)
-    cash_equiv = st.number_input("Other Cash Equivalents ($M)", value=12696, step=1000)
-    
-    st.markdown("### 📈 Financial Metrics")
-    ltm_revenue = st.number_input("LTM Revenue ($M)", value=96773, step=1000)
-    fy1_revenue = st.number_input("FY1 Revenue ($M)", value=113026, step=1000)
-    ltm_ebitda = st.number_input("LTM EBITDA ($M)", value=13558, step=500)
-    fy1_ebitda = st.number_input("FY1 EBITDA ($M)", value=16490, step=500)
-    
-    st.markdown("### 📅 Price Data Source")
-    data_source = st.radio("Choose:", ["Auto-fetch from Yahoo Finance", "Upload CSV"])
+    st.markdown("## ⚙️ Inputs")
+    source = st.radio("Data source", [CASE, AUTO, CSV], key="ev_source")
 
-# ============================================================================
-# FUNCTIONS
-# ============================================================================
-def calculate_ev(share_price, diluted_shares, total_debt, cash, cash_equiv):
-    equity_value = share_price * diluted_shares
-    ev = equity_value + total_debt - cash - cash_equiv
-    return ev, equity_value
+ccy, prices, name = "USD", None, None
+inp = dict(shares=0.0, debt=0.0, minority=0.0, cash=0.0, sti=0.0, rev=0.0, rev1=0.0, ebitda=0.0, ebitda1=0.0)
 
-def calculate_multiples(ev, ltm_rev, fy1_rev, ltm_ebitda, fy1_ebitda):
-    return {
-        "EV / LTM Revenue": ev / ltm_rev if ltm_rev else 0,
-        "EV / FY1 Revenue": ev / fy1_rev if fy1_rev else 0,
-        "EV / LTM EBITDA": ev / ltm_ebitda if ltm_ebitda else 0,
-        "EV / FY1 EBITDA": ev / fy1_ebitda if fy1_ebitda else 0,
-    }
-
-# ============================================================================
-# DATA LOADING WITH RATE LIMIT HANDLING
-# ============================================================================
-price_data = None
-error_message = None
-
-if data_source == "Auto-fetch from Yahoo Finance":
-    if ticker:
-        with st.spinner(f"Fetching 52-week data for {ticker}..."):
-            try:
-                stock = yf.Ticker(ticker)
-                end_date = datetime.today()
-                start_date = end_date - timedelta(days=400)
-                hist = stock.history(start=start_date, end=end_date)
-                if not hist.empty:
-                    hist = hist.reset_index()
-                    hist = hist[["Date", "Close", "Volume"]].copy()
-                    hist["Date"] = pd.to_datetime(hist["Date"]).dt.date
-                    price_data = hist
-                    st.sidebar.success(f"✅ Fetched {len(price_data)} days")
-                else:
-                    error_message = "No data found for this ticker"
-                    st.sidebar.error(error_message)
-            except Exception as e:
-                error_msg = str(e)
-                if "RateLimit" in error_msg or "YFRateLimitError" in error_msg:
-                    error_message = "Yahoo Finance rate limit reached. Please use CSV upload or wait a few minutes."
-                    st.sidebar.markdown(f"""
-                    <div class="warning-box">
-                    ⚠️ **Rate Limit Reached**<br><br>
-                    Too many requests. Please use <b>CSV Upload</b> instead or wait a few minutes.
-                    </div>
-                    """, unsafe_allow_html=True)
-                else:
-                    error_message = f"Error: {error_msg[:100]}"
-                    st.sidebar.error(error_message)
-else:
-    uploaded_file = st.sidebar.file_uploader("Upload CSV (Date, Close, Volume)", type="csv")
-    if uploaded_file:
-        try:
-            price_data = pd.read_csv(uploaded_file)
-            price_data["Date"] = pd.to_datetime(price_data["Date"]).dt.date
-            st.sidebar.success(f"✅ Uploaded {len(price_data)} rows")
-        except Exception as e:
-            error_message = f"Error reading CSV: {e}"
-            st.sidebar.error(error_message)
-
-# ============================================================================
-# MAIN DISPLAY
-# ============================================================================
-if price_data is not None and not price_data.empty:
-    close_prices = price_data["Close"]
-    high_price = close_prices.max()
-    low_price = close_prices.min()
-    avg_price = close_prices.mean()
-    
-    most_recent_date = price_data["Date"].max()
-    most_recent_row = price_data[price_data["Date"] == most_recent_date].iloc[0]
-    current_price = most_recent_row["Close"]
-    
-    st.markdown(f'<div class="info-box">📅 Using most recent date: <b>{most_recent_date}</b> | Closing Price: <b>${current_price:.2f}</b></div>', unsafe_allow_html=True)
-    
-    # Calculate EVs
-    current_ev, current_equity = calculate_ev(current_price, diluted_shares, total_debt, cash, cash_equiv)
-    high_ev, high_equity = calculate_ev(high_price, diluted_shares, total_debt, cash, cash_equiv)
-    low_ev, low_equity = calculate_ev(low_price, diluted_shares, total_debt, cash, cash_equiv)
-    avg_ev, _ = calculate_ev(avg_price, diluted_shares, total_debt, cash, cash_equiv)
-    
-    multiples = calculate_multiples(current_ev, ltm_revenue, fy1_revenue, ltm_ebitda, fy1_ebitda)
-    
-    # ========================================================================
-    # VALUE CARD
-    # ========================================================================
-    st.markdown(f"""
-    <div class="value-card">
-        <div class="value-label">⭐ CURRENT ENTERPRISE VALUE ⭐</div>
-        <div class="value-number">${current_ev:,.0f}M</div>
-        <div class="value-formula">= ${current_price:.2f} × {diluted_shares:,}M + ${total_debt:,.0f}M - ${cash + cash_equiv:,.0f}M</div>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    st.markdown("---")
-    
-    # ========================================================================
-    # TWO COLUMN LAYOUT
-    # ========================================================================
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.markdown('<div class="section-header">🏢 Enterprise Value</div>', unsafe_allow_html=True)
-        
-        st.markdown(f"""
-        <div class="modern-card">
-            <b style="color: #0d47a1; font-size: 18px;">📊 Current EV</b><br>
-            <span style="font-size: 32px; font-weight: 800; color: #0d47a1;">${current_ev:,.0f}M</span>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        st.markdown(f"""
-        <div class="modern-card">
-            <b style="color: #0d47a1; font-size: 18px;">📈 52-Week Range</b><br>
-            <span style="color: #1e293b;">High: <b style="color: #0d47a1;">${high_ev:,.0f}M</b></span><br>
-            <span style="color: #1e293b;">Low: <b style="color: #0d47a1;">${low_ev:,.0f}M</b></span><br>
-            <span style="color: #1e293b;">Average: <b style="color: #0d47a1;">${avg_ev:,.0f}M</b></span>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        st.markdown(f"""
-        <div class="modern-card">
-            <b style="color: #0d47a1; font-size: 18px;">💰 Equity Value</b><br>
-            <span style="font-size: 24px; font-weight: 700; color: #0d47a1;">${current_equity:,.0f}M</span><br>
-            <span style="font-size: 12px; color: #1e293b;">= ${current_price:.2f} × {diluted_shares:,}M shares</span>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    with col2:
-        st.markdown('<div class="section-header">📊 Valuation Multiples</div>', unsafe_allow_html=True)
-        
-        for name, value in multiples.items():
-            st.markdown(f"""
-            <div class="modern-card">
-                <b style="color: #0d47a1; font-size: 16px;">{name}</b><br>
-                <span style="font-size: 28px; font-weight: 800; color: #0d47a1;">{value:.2f}x</span>
-            </div>
-            """, unsafe_allow_html=True)
-    
-    st.markdown("---")
-    
-    # ========================================================================
-    # PRICE STATISTICS
-    # ========================================================================
-    st.markdown('<div class="section-header">📅 52-Week Price Statistics</div>', unsafe_allow_html=True)
-    
-    price_stats = pd.DataFrame({
-        "Metric": ["Current", "High", "Low", "Average"],
-        "Share Price ($)": [f"${current_price:.2f}", f"${high_price:.2f}", f"${low_price:.2f}", f"${avg_price:.2f}"]
-    })
-    st.dataframe(price_stats, hide_index=True, use_container_width=True)
-    
-    # ========================================================================
-    # DETAILED CALCULATIONS EXPANDER
-    # ========================================================================
-    with st.expander("🔍 View Detailed EV Calculation"):
-        st.markdown(f"""
-        **Enterprise Value Formula:**  
-        `EV = (Share Price × Diluted Shares) + Total Debt - Cash - Cash Equivalents`
-        
-        **Step-by-step calculation:**
-        
-        | Component | Value | Calculation |
-        |-----------|-------|-------------|
-        | Share Price | ${current_price:.2f} | Most recent close |
-        | Diluted Shares | {diluted_shares:,}M | User input |
-        | **Equity Value** | **${current_equity:,.0f}M** | {current_price:.2f} × {diluted_shares:,} |
-        | + Total Debt | ${total_debt:,.0f}M | User input |
-        | - Cash | ${cash:,.0f}M | User input |
-        | - Cash Equivalents | ${cash_equiv:,.0f}M | User input |
-        | **= Enterprise Value** | **${current_ev:,.0f}M** | |
-        """)
-        
-        st.markdown(f"""
-        **52-Week High EV Calculation:**  
-        ${high_price:.2f} × {diluted_shares:,}M + ${total_debt:,.0f}M - ${cash + cash_equiv:,.0f}M = **${high_ev:,.0f}M**
-        
-        **52-Week Low EV Calculation:**  
-        ${low_price:.2f} × {diluted_shares:,}M + ${total_debt:,.0f}M - ${cash + cash_equiv:,.0f}M = **${low_ev:,.0f}M**
-        """)
-    
-    with st.expander("🔍 View Detailed Multiples Calculation"):
-        st.markdown(f"""
-        **Multiples Formula:** `Multiple = Enterprise Value ÷ Financial Metric`
-        
-        | Multiple | Formula | Result |
-        |----------|---------|--------|
-        | EV / LTM Revenue | ${current_ev:,.0f}M ÷ ${ltm_revenue:,}M | **{multiples['EV / LTM Revenue']:.2f}x** |
-        | EV / FY1 Revenue | ${current_ev:,.0f}M ÷ ${fy1_revenue:,}M | **{multiples['EV / FY1 Revenue']:.2f}x** |
-        | EV / LTM EBITDA | ${current_ev:,.0f}M ÷ ${ltm_ebitda:,}M | **{multiples['EV / LTM EBITDA']:.2f}x** |
-        | EV / FY1 EBITDA | ${current_ev:,.0f}M ÷ ${fy1_ebitda:,}M | **{multiples['EV / FY1 EBITDA']:.2f}x** |
-        """)
-    
-    # ========================================================================
-    # SAVE TO SHARED STATE (INSIDE THE IF BLOCK - AFTER VARIABLES ARE DEFINED)
-    # ========================================================================
+if source == CASE:
+    name = cs.NAME
+    inp.update(shares=cs.SHARES, debt=cs.DEBT, cash=cs.CASH, sti=cs.SHORT_TERM_INVESTMENTS, rev=cs.REVENUE,
+               rev1=cs.REVENUE_FY1, ebitda=cs.EBITDA, ebitda1=cs.EBITDA_FY1)
+    st.info(f"Fixed case study: Tesla on {cs.AS_OF}, from the reference Excel model (which sets debt to zero).")
+elif source == AUTO:
+    ticker = st.sidebar.text_input("Ticker", "MSFT", key="ev_ticker").strip().upper()
+    if not ticker:
+        st.stop()
     try:
-        save_data = {}
-        save_data["ev_52wk_low"] = float(low_ev)
-        save_data["ev_52wk_high"] = float(high_ev)
-        save_data["current_ev"] = float(current_ev)
-        
-        st.session_state["valuation_state"] = {**st.session_state.get("valuation_state", {}), **save_data}
+        with st.spinner(f"Loading {ticker}…"):
+            raw, prices = load_ticker(ticker)
     except Exception as e:
-        pass
-
+        st.error(f"{e}\n\nYahoo Finance sometimes limits requests. Try again in a minute, or use the case study.")
+        st.stop()
+    cd = data.CompanyData.from_dict(raw)
+    ccy, name, last = cd.currency, f"{cd.name} ({cd.ticker})", cd.latest
+    inp.update(shares=cd.shares or 0.0, debt=cd.debt or 0.0, minority=cd.minority_interest or 0.0,
+               cash=cd.cash or 0.0, sti=cd.short_term_investments or 0.0,
+               rev=(last.revenue if last else 0) or 0.0, rev1=cd.revenue_estimates.get("0y") or 0.0,
+               ebitda=(last.ebit or 0) + (last.d_and_a or 0) if last and last.ebit is not None else 0.0)
+    st.info(f"{name}: latest fiscal-year statements ({cd.balance_sheet_date}) and today's price, from Yahoo Finance.")
+    for text in cd.notes:
+        st.caption("ℹ️ " + text + ".")
+    if checks.is_financial(cd.sector, cd.industry):
+        st.warning(f"⚠️ {cd.industry}: a bank's or insurer's debt and cash are part of its business, so enterprise value "
+                   "and EV multiples are not meaningful here. Use P/B or P/E instead.")
 else:
-    st.markdown("""
-    <div class="warning-box">
-    ⚠️ **No price data available**<br><br>
-    Please use one of these options:<br>
-    1. **Auto-fetch**: Wait a minute and try again (Yahoo Finance has rate limits)<br>
-    2. **CSV Upload**: Upload your own 52-week price data
-    </div>
-    """, unsafe_allow_html=True)
+    st.sidebar.caption("Columns: Date (YYYY-MM-DD), Close")
+    name = st.sidebar.text_input("Company name", "My company", key="ev_name")
+    up = st.sidebar.file_uploader("Price CSV", type="csv")
+    if up is None:
+        st.info("Upload a CSV with Date and Close columns, then fill in the company's figures in the sidebar.")
+        st.stop()
+    try:
+        df = pd.read_csv(up)
+        df = df.dropna(subset=["Date", "Close"])
+        # one fixed format: 05/12/2026 could be May or December
+        df["Date"] = pd.to_datetime(df["Date"], format="%Y-%m-%d").dt.date
+        df["Close"] = pd.to_numeric(df["Close"])
+        if not df["Close"].between(0, 1e9, inclusive="neither").all():
+            raise ValueError("prices must be above zero")
+        df = df.sort_values("Date")
+        prices = list(zip(df["Date"], df["Close"]))
+    except Exception as e:
+        st.error(f"Could not read the CSV: {e}")
+        st.stop()
+    if not prices:
+        st.error("The CSV has no usable rows.")
+        st.stop()
 
-# ============================================================================
-# FOOTER
-# ============================================================================
+key = f"ev_{source}_{name if source == AUTO else ''}_"   # new company -> new widgets -> its own defaults
+with st.sidebar:
+    def num(label, field, step=100.0):
+        return st.number_input(label, value=float(inp[field]), step=step, format="%.0f", key=key + field)
+    st.markdown("### Capital structure (millions)")
+    shares = num("Shares", "shares", 10.0)
+    debt = num("Total debt", "debt")
+    minority = num("Minority interest", "minority")
+    cash = num("Cash", "cash")
+    sti = num("Short-term investments", "sti")
+    st.markdown("### Results (millions)")
+    rev = num("Revenue, latest year", "rev")
+    rev1 = num("Revenue, next year (estimate)", "rev1")
+    ebitda = num("EBITDA, latest year", "ebitda")
+    ebitda1 = num("EBITDA, next year (estimate, 0 = none)", "ebitda1")
+
+if shares <= 0:
+    st.warning("Enter the number of shares in the sidebar.")
+    st.stop()
+
+
+def ev_at(price):
+    return cs.enterprise_value(price, shares, debt + minority, cash + sti)
+
+
+if source == CASE:
+    # The course model gives the EV range; the prices follow from it.
+    to_price = lambda ev: (ev + cs.CASH + cs.SHORT_TERM_INVESTMENTS - cs.DEBT) / cs.SHARES
+    stats = {"Current": cs.PRICE, "High": to_price(cs.EV_52W_HIGH), "Low": to_price(cs.EV_52W_LOW)}
+    as_of = cs.AS_OF
+else:
+    cutoff = max(d for d, _ in prices) - pd.Timedelta(days=365)
+    closes = [c for d, c in prices if d >= cutoff]
+    stats = {"Current": max(prices)[1], "High": max(closes), "Low": min(closes), "Average": sum(closes) / len(closes)}
+    as_of = max(prices)[0]
+
+price = stats["Current"]
+ev = ev_at(price)
+c1, c2, c3 = st.columns(3)
+c1.metric(f"Share price ({ccy}), {as_of}", f"{price:,.2f}")
+c2.metric(f"Equity value ({ccy} m)", f"{price * shares:,.0f}")
+c3.metric(f"Enterprise value ({ccy} m)", f"{ev:,.0f}")
+st.markdown(f"**EV** = {price:,.2f} × {shares:,.0f} + {debt:,.0f} + {minority:,.0f} − {cash:,.0f} − {sti:,.0f} "
+            f"= **{ev:,.0f}m {ccy}**")
+
+left, right = st.columns(2)
+with left:
+    st.subheader("Multiples")
+    rows = [("EV / Revenue, latest year", rev), ("EV / Revenue, next year", rev1),
+            ("EV / EBITDA, latest year", ebitda), ("EV / EBITDA, next year", ebitda1)]
+    st.dataframe(pd.DataFrame([{"Multiple": n, "Metric (m)": f"{m:,.0f}" if m > 0 else "n/a",
+                                "Result": f"{ev / m:.2f}x" if m > 0 else "n/a"} for n, m in rows]),
+                 width="stretch", hide_index=True)
+    st.caption("n/a: the metric is missing, zero or negative, so the multiple has no meaning.")
+with right:
+    st.subheader("Last 52 weeks (closing prices)")
+    st.dataframe(pd.DataFrame([{"": n, f"Price ({ccy})": f"{p:,.2f}", "EV (m)": f"{ev_at(p):,.0f}"}
+                               for n, p in stats.items()]), width="stretch", hide_index=True)
+    st.caption("Past prices with today's share count and net debt.")
+
+state = st.session_state.setdefault("valuation_state", {})
+state.update(ev_52wk_low=ev_at(stats["Low"]), ev_52wk_high=ev_at(stats["High"]), current_ev=ev, ev_52wk_company=name)
+st.caption("For education only, not investment advice.")
+
 st.markdown("---")
-st.markdown("""
-<div style="text-align: center; padding: 20px;">
-    <p style="color: #1b5e20;">💡 <b>Pro Tip:</b> Use CSV upload if auto-fetch fails due to rate limits</p>
-    <p style="font-size: 12px; color: #1b5e20;">Built with Streamlit • Enterprise Value Dashboard</p>
-</div>
-""", unsafe_allow_html=True)
-
-# User Guide Link
-st.markdown("<div style='text-align: center;'>📚 <b>Need help interpreting these results?</b></div>", unsafe_allow_html=True)
-col1, col2, col3 = st.columns([1, 2, 1])
-with col2:
-    if st.button("📖 Open User Guide", use_container_width=True):
-        st.switch_page("pages/user_guide.py")
+if st.button("📖 Need help interpreting these results? Open the User Guide", width="stretch"):
+    st.switch_page("pages/user_guide.py")

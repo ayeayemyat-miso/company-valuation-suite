@@ -95,6 +95,7 @@ class CompanyData:
     as_of: str = ""
     source: str = ""
     missing: List[str] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)   # items not reported and treated as zero
 
     @property
     def latest(self) -> Optional[YearData]:
@@ -158,8 +159,8 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
 
     # Prices quoted in pence (GBp) -> pounds
     px_ccy = info.get("currency", "") or ""
-    px_div = 100.0 if px_ccy in ("GBp", "GBX", "ILA", "ZAc") else 1.0
-    cd.currency = {"GBp": "GBP", "GBX": "GBP", "ILA": "ILS", "ZAc": "ZAR"}.get(px_ccy, px_ccy)
+    px_div = 100.0 if px_ccy in MINOR_UNITS else 1.0
+    cd.currency = MINOR_UNITS.get(px_ccy, px_ccy)
     cd.financial_currency = info.get("financialCurrency") or cd.currency
     if cd.financial_currency != cd.currency:
         cd.fx_rate = _fx_rate(cd.financial_currency, cd.currency)
@@ -173,8 +174,9 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
     cd.target_low, cd.target_mean, cd.target_high = (price("targetLowPrice"), price("targetMeanPrice"),
                                                      price("targetHighPrice"))
     cd.beta = _num(info.get("beta"))
-    cd.shares = _m(_num(info.get("sharesOutstanding")))
     cd.market_cap = _m(_num(info.get("marketCap")))
+    cd.shares = total_shares(cd.market_cap, cd.price, _m(_num(info.get("impliedSharesOutstanding"))),
+                             _m(_num(info.get("sharesOutstanding"))))
 
     fx = cd.fx_rate
     # ---- annual history (columns are newest first; keep years with revenue)
@@ -200,14 +202,23 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
         years.append(y)
     cd.history = sorted(years, key=lambda y: y.year)
 
-    # ---- latest balance sheet
-    if bs is not None and not bs.empty:
-        col = bs.columns[0]
+    # ---- just after a year-end Yahoo may list the new year with revenue only
+    bs_cols = list(bs.columns) if bs is not None and not bs.empty else []
+    ahead = drop_unfinished_years(cd, [c.year for c in bs_cols])
+
+    # ---- balance sheet of the latest year used
+    if bs_cols:
+        col = next((c for c in bs_cols if cd.latest and c.year == cd.latest.year), bs_cols[0])
         cd.balance_sheet_date = str(col.date())
         cd.cash = _m(_row(bs, BALANCE["cash"], col), fx)
-        cd.short_term_investments = _m(_row(bs, BALANCE["short_term_investments"], col), fx) or 0.0
+        cd.short_term_investments = _m(_row(bs, BALANCE["short_term_investments"], col), fx)
         cd.debt = _m(_row(bs, BALANCE["debt"], col), fx)
-        cd.minority_interest = _m(_row(bs, BALANCE["minority_interest"], col), fx) or 0.0
+        cd.minority_interest = _m(_row(bs, BALANCE["minority_interest"], col), fx)
+    for attr, label in (("short_term_investments", "Short-term investments"),
+                        ("minority_interest", "Minority interest")):
+        if getattr(cd, attr) is None:
+            setattr(cd, attr, 0.0)
+            cd.notes.append(f"{label} not reported by the source: treated as 0")
 
     # ---- analyst revenue estimates (optional)
     try:
@@ -220,9 +231,37 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
     except Exception:
         pass
 
+    if ahead:  # the estimates start after the dropped years, whose revenue is already known
+        nxt = [y.revenue for y in ahead] + [cd.revenue_estimates.get(k) for k in ("0y", "+1y")]
+        cd.revenue_estimates = {k: v for k, v in zip(("0y", "+1y"), nxt) if v}
+
     cd.peers = [fetch_peer(p) for p in (peers or [])]
     cd.missing = find_missing(cd)
     return cd
+
+
+def drop_unfinished_years(cd: CompanyData, balance_years: List[int]) -> List[YearData]:
+    """Start the valuation from the latest year that has both full statements and a balance sheet.
+    Mixing a newer revenue figure with an older balance sheet would lose a year of cash flow.
+    Returns the years taken off the end of the history (oldest first)."""
+    full = [i for i, y in enumerate(cd.history)
+            if None not in (y.ebit, y.d_and_a, y.capex) and (not balance_years or y.year in balance_years)]
+    if not full or full[-1] == len(cd.history) - 1:
+        return []
+    cut = full[-1] + 1
+    ahead, cd.history = cd.history[cut:], cd.history[:cut]
+    cd.notes.append(f"{', '.join(str(y.year) for y in ahead)} is not fully published by the source yet: the valuation "
+                    f"starts from {cd.history[-1].year}, and the reported {ahead[0].year} revenue is used for growth")
+    return ahead
+
+
+def total_shares(market_cap: Optional[float], price: Optional[float], implied: Optional[float],
+                 outstanding: Optional[float]) -> Optional[float]:
+    """Shares across ALL classes. Yahoo's sharesOutstanding covers only the quoted class
+    (about half of Alphabet), while its market cap covers every class."""
+    if market_cap and price:
+        return market_cap / price
+    return implied or outstanding
 
 
 def fetch_peer(ticker: str) -> PeerMultiples:
@@ -231,11 +270,45 @@ def fetch_peer(ticker: str) -> PeerMultiples:
         info = yf.Ticker(ticker).info or {}
     except Exception:
         return PeerMultiples(ticker=ticker)
+    return peer_from_info(ticker, info, _fx_rate)
+
+
+MINOR_UNITS = {"GBp": "GBP", "GBX": "GBP", "ILA": "ILS", "ZAc": "ZAR"}  # quoted in 1/100 of the currency
+
+
+def fetch_closes(ticker: str) -> list:
+    """One year of (date, close) in the main currency unit (pence are converted to pounds)."""
+    import yfinance as yf
+    tk = yf.Ticker(ticker)
+    hist = tk.history(period="1y", auto_adjust=False)
+    if hist is None or hist.empty:
+        raise RuntimeError(f"No price history found for {ticker}.")
+    div = 100.0 if (tk.history_metadata or {}).get("currency") in MINOR_UNITS else 1.0
+    return [(d.date(), float(c) / div) for d, c in hist["Close"].dropna().items()]
+
+
+def peer_from_info(ticker: str, info: dict, fx_rate) -> PeerMultiples:
     pos = lambda v: v if v is not None and v > 0 else None  # negative multiples are not meaningful
+    ev_ebitda, ev_revenue = _num(info.get("enterpriseToEbitda")), _num(info.get("enterpriseToRevenue"))
+    quote, fin = info.get("currency") or "", info.get("financialCurrency") or ""
+    quote = MINOR_UNITS.get(quote, quote)  # market cap is in pounds
+    if fin and quote and fin != quote:
+        # Yahoo adds a market cap in one currency to net debt in another, so rebuild EV here.
+        ev_ebitda = ev_revenue = None
+        mcap, debt, cash = (_num(info.get(k)) for k in ("marketCap", "totalDebt", "totalCash"))
+        if None not in (mcap, debt, cash):
+            try:
+                ev = mcap * fx_rate(quote, fin) + debt - cash
+            except Exception:
+                ev = None
+            ebitda, rev = _num(info.get("ebitda")), _num(info.get("totalRevenue"))
+            if ev and ebitda and ebitda > 0:
+                ev_ebitda = ev / ebitda
+            if ev and rev and rev > 0:
+                ev_revenue = ev / rev
     return PeerMultiples(
         ticker=ticker, name=info.get("shortName", ""),
-        ev_ebitda=pos(_num(info.get("enterpriseToEbitda"))),
-        ev_revenue=pos(_num(info.get("enterpriseToRevenue"))),
+        ev_ebitda=pos(ev_ebitda), ev_revenue=pos(ev_revenue),
         pe=pos(_num(info.get("trailingPE"))),
     )
 
@@ -248,14 +321,20 @@ def _fx_rate(src: str, dst: str) -> float:
     return float(hist["Close"].iloc[-1])
 
 
+LABELS = {"ebit": "EBIT", "tax_rate": "tax rate", "d_and_a": "D&A", "capex": "CapEx",
+          "nwc_investment": "working capital change", "interest_expense": "interest expense"}
+
+
 def find_missing(cd: CompanyData) -> List[str]:
     miss = [k for k in ("price", "shares", "beta", "cash", "debt") if getattr(cd, k) is None]
     if len(cd.history) < 2:
         miss.append("at least 2 years of history")
     for y in cd.history[-3:]:
-        for k in ("revenue", "ebit", "tax_rate", "d_and_a", "capex", "nwc_investment"):
+        for k in ("revenue", "ebit", "tax_rate", "d_and_a", "capex", "nwc_investment", "interest_expense"):
             if getattr(y, k) is None:
-                miss.append(f"{k} {y.year}")
+                miss.append(f"{LABELS.get(k, k)} {y.year}")
+    if not cd.revenue_estimates:
+        miss.append("analyst revenue estimates")
     return miss
 
 

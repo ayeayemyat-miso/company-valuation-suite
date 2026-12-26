@@ -6,18 +6,18 @@
   "fx_rate": 1.0,
   "sector": "Technology",
   "industry": "Software - Infrastructure",
-  "price": 428.19,
-  "shares": 7426.194552,
-  "market_cap": 3179822.186496,
+  "price": 466.63,
+  "shares": 7426.194642470479,
+  "market_cap": 3465285.206016,
   "beta": 1.057,
   "week52_low": 349.2,
   "week52_high": 559.15,
   "target_low": 440.0,
-  "target_mean": 636.5469,
+  "target_mean": 635.32465,
   "target_high": 870.0,
   "revenue_estimates": {
-    "0y": 396128.34428,
-    "+1y": 478442.06427
+    "0y": 396087.41552,
+    "+1y": 478369.34681
   },
   "cash": 20935.0,
   "short_term_investments": 55716.0,
@@ -70,40 +70,43 @@
     {
       "ticker": "AAPL",
       "name": "Apple Inc.",
-      "ev_ebitda": 28.918,
-      "ev_revenue": 10.357,
-      "pe": 37.045662
+      "ev_ebitda": 29.513,
+      "ev_revenue": 10.57,
+      "pe": 38.49332
     },
     {
       "ticker": "GOOGL",
       "name": "Alphabet Inc.",
-      "ev_ebitda": 17.295,
-      "ev_revenue": 6.811,
-      "pe": 13.921149
+      "ev_ebitda": 18.889,
+      "ev_revenue": 7.439,
+      "pe": 15.295562
     },
     {
       "ticker": "ORCL",
       "name": "Oracle Corporation",
-      "ev_ebitda": 12.526,
-      "ev_revenue": 6.009,
-      "pe": 15.454545
+      "ev_ebitda": 13.502,
+      "ev_revenue": 6.881,
+      "pe": 20.484642
     },
     {
       "ticker": "ADBE",
       "name": "Adobe Inc.",
-      "ev_ebitda": 7.943,
-      "ev_revenue": 3.042,
-      "pe": 11.216748
+      "ev_ebitda": 7.996,
+      "ev_revenue": 3.063,
+      "pe": 11.455938
     },
     {
       "ticker": "CRM",
       "name": "Salesforce, Inc.",
-      "ev_ebitda": 12.671,
-      "ev_revenue": 3.662,
-      "pe": 14.661319
+      "ev_ebitda": 12.192,
+      "ev_revenue": 3.524,
+      "pe": 13.963458
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [],
+  "notes": [
+    "Minority interest not reported by the source: treated as 0"
+  ]
 }

@@ -1,0 +1,8 @@
+# The pages use light backgrounds with dark text, so the light theme is fixed for all visitors.
+[theme]
+base = "light"
+primaryColor = "#0d47a1"
+
+[global]
+# shared_utils.keep_inputs restores widget values through session_state on purpose.
+disableWidgetStateDuplicationWarning = true

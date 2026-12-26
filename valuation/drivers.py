@@ -53,7 +53,7 @@ def build_forecast(base_revenue: float, base_year: int, d: Drivers) -> List[Fore
         da = rev * d.da_pct_revenue
         capex = rev * d.capex_pct_revenue
         nwc = (rev - prev_rev) * d.nwc_pct_change
-        taxes = ebit * d.tax_rate
+        taxes = max(0.0, ebit) * d.tax_rate  # no refund for a loss
         rows.append(ForecastYear(
             year=base_year + i + 1, revenue=rev, ebit=ebit, taxes=taxes,
             nopat=ebit - taxes, d_and_a=da, ebitda=ebit + da, capex=capex,
@@ -62,6 +62,14 @@ def build_forecast(base_revenue: float, base_year: int, d: Drivers) -> List[Fore
         ))
         prev_rev = rev
     return rows
+
+
+def terminal_year_fcf(last: ForecastYear, d: Drivers, growth: float) -> float:
+    """Free cash flow of the first year after the forecast, when revenue grows at the
+    perpetuity rate and margins and reinvestment ratios stay at their final-year level."""
+    step = Drivers([growth], [d.ebit_margin[-1]], d.tax_rate, d.da_pct_revenue,
+                   d.capex_pct_revenue, d.nwc_pct_change)
+    return build_forecast(last.revenue, last.year, step)[0].fcf
 
 
 def forecast_table(rows: Sequence[ForecastYear]) -> dict:

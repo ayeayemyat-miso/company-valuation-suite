@@ -6,9 +6,9 @@
   "fx_rate": 1.0,
   "sector": "Basic Materials",
   "industry": "Building Materials",
-  "price": 88.22,
-  "shares": 665.230751,
-  "market_cap": 58686.656512,
+  "price": 88.5,
+  "shares": 665.2307120451978,
+  "market_cap": 58872.918016,
   "beta": 1.186,
   "week52_low": 78.62,
   "week52_high": 131.55,
@@ -70,40 +70,43 @@
     {
       "ticker": "VMC",
       "name": "Vulcan Materials Company (Holdi",
-      "ev_ebitda": 18.335,
-      "ev_revenue": 5.271,
-      "pe": 32.63395
+      "ev_ebitda": 18.231,
+      "ev_revenue": 5.241,
+      "pe": 33.874557
     },
     {
       "ticker": "MLM",
       "name": "Martin Marietta Materials, Inc.",
-      "ev_ebitda": 23.76,
-      "ev_revenue": 7.351,
-      "pe": 41.791046
+      "ev_ebitda": 23.921,
+      "ev_revenue": 7.401,
+      "pe": 42.241047
     },
     {
       "ticker": "HEI.DE",
       "name": "Heidelberg Materials AG       I",
-      "ev_ebitda": 10.027,
-      "ev_revenue": 1.883,
-      "pe": 15.895197
+      "ev_ebitda": 9.584,
+      "ev_revenue": 1.8,
+      "pe": 14.982533
     },
     {
       "ticker": "HOLN.SW",
       "name": "HOLCIM N",
-      "ev_ebitda": 16.754,
-      "ev_revenue": 3.173,
-      "pe": 107.88571
+      "ev_ebitda": 16.313,
+      "ev_revenue": 3.089,
+      "pe": 104.48572
     },
     {
       "ticker": "CX",
       "name": "Cemex, S.A.B. de C.V. Sponsored",
-      "ev_ebitda": 5.704,
-      "ev_revenue": 1.116,
-      "pe": 57.4375
+      "ev_ebitda": 5.584,
+      "ev_revenue": 1.092,
+      "pe": 57.1875
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [],
+  "notes": [
+    "Short-term investments not reported by the source: treated as 0"
+  ]
 }

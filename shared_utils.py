@@ -1,31 +1,19 @@
-import json
-import pandas as pd
-from datetime import datetime
+"""Small Streamlit helper shared by the pages."""
 import streamlit as st
 
-def save_state(data):
-    """Save valuation results for this browser session only."""
-    st.session_state["valuation_state"] = {**st.session_state.get("valuation_state", {}), **data}
-    return True
 
-def load_state():
-    """Load this session's valuation results."""
-    return dict(st.session_state.get("valuation_state", {}))
+def keep_inputs(page, belongs):
+    """Keep a page's inputs when the visitor opens another page and comes back.
 
-def format_currency(value, suffix="M"):
-    """Format number as currency"""
-    return f"${value:,.0f}{suffix}"
-
-def format_percentage(value):
-    """Format number as percentage"""
-    return f"{value:.2%}"
-
-def calculate_growth_rate(current, previous):
-    """Calculate growth rate between two values"""
-    if previous == 0:
-        return 0
-    return (current - previous) / previous
-
-def get_current_timestamp():
-    """Get current timestamp as string"""
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    Streamlit forgets a widget's value as soon as a page is left. Call this before the page draws
+    its widgets: it copies their current values aside, and puts them back if Streamlit dropped them.
+    `belongs(key)` says which widget keys are this page's inputs (never buttons or file uploaders,
+    whose values cannot be set).
+    """
+    saved = st.session_state.setdefault(f"_inputs_{page}", {})
+    for key in list(st.session_state.keys()):
+        if isinstance(key, str) and not key.startswith("_inputs_") and belongs(key):
+            saved[key] = st.session_state[key]
+    for key, value in saved.items():
+        if key not in st.session_state:
+            st.session_state[key] = value

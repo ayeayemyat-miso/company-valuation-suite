@@ -6,18 +6,18 @@
   "fx_rate": 1.0,
   "sector": "Consumer Cyclical",
   "industry": "Auto Manufacturers",
-  "price": 362.57,
-  "shares": 3952.757946,
-  "market_cap": 1433151.471616,
+  "price": 393.52,
+  "shares": 3952.7577423053467,
+  "market_cap": 1555489.226752,
   "beta": 1.713,
   "week52_low": 297.38,
-  "week52_high": 498.83,
+  "week52_high": 489.09,
   "target_low": 128.11,
-  "target_mean": 406.72208,
+  "target_mean": 407.37326,
   "target_high": 600.0,
   "revenue_estimates": {
-    "0y": 107094.9645,
-    "+1y": 122379.84963
+    "0y": 107222.06281,
+    "+1y": 122788.65864
   },
   "cash": 16513.0,
   "short_term_investments": 27546.0,
@@ -70,40 +70,41 @@
     {
       "ticker": "GM",
       "name": "General Motors Company",
-      "ev_ebitda": 9.331,
-      "ev_revenue": 0.939,
-      "pe": 18.205688
+      "ev_ebitda": 9.669,
+      "ev_revenue": 0.973,
+      "pe": 20.05908
     },
     {
       "ticker": "F",
       "name": "Ford Motor Company",
-      "ev_ebitda": 23.859,
-      "ev_revenue": 1.0,
+      "ev_ebitda": 24.409,
+      "ev_revenue": 1.023,
       "pe": null
     },
     {
       "ticker": "TM",
       "name": "Toyota Motor Corporation",
-      "ev_ebitda": 5.672,
-      "ev_revenue": 0.637,
-      "pe": 9.576379
+      "ev_ebitda": 11.924693348798057,
+      "ev_revenue": 1.339419472802161,
+      "pe": 10.097127
     },
     {
       "ticker": "STLA",
       "name": "Stellantis N.V.",
-      "ev_ebitda": 14.895,
-      "ev_revenue": 0.239,
+      "ev_ebitda": 14.349827276458953,
+      "ev_revenue": 0.23037528085657868,
       "pe": null
     },
     {
       "ticker": "RIVN",
       "name": "Rivian Automotive, Inc.",
       "ev_ebitda": null,
-      "ev_revenue": 2.692,
+      "ev_revenue": 2.955,
       "pe": null
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [],
+  "notes": []
 }

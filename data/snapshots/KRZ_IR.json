@@ -6,18 +6,18 @@
   "fx_rate": 1.0,
   "sector": "Consumer Defensive",
   "industry": "Packaged Foods",
-  "price": 108.2,
-  "shares": 158.930608,
-  "market_cap": 17196.292096,
+  "price": 110.3,
+  "shares": 158.93061164097915,
+  "market_cap": 17530.046464,
   "beta": 0.484,
   "week52_low": 64.3,
-  "week52_high": 110.6,
+  "week52_high": 111.0,
   "target_low": 93.0,
-  "target_mean": 107.09091,
-  "target_high": 120.0,
+  "target_mean": 110.45455,
+  "target_high": 127.0,
   "revenue_estimates": {
-    "0y": 6860.60663,
-    "+1y": 7312.39822
+    "0y": 6862.27997,
+    "+1y": 7341.53696
   },
   "cash": 348.9,
   "short_term_investments": 152.6,
@@ -70,40 +70,41 @@
     {
       "ticker": "GL9.IR",
       "name": "GLANBIA PLC",
-      "ev_ebitda": 10.924,
-      "ev_revenue": 1.299,
-      "pe": 22.024097
+      "ev_ebitda": 11.526544369319373,
+      "ev_revenue": 1.3705539892121308,
+      "pe": 22.349398
     },
     {
       "ticker": "IFF",
       "name": "International Flavors & Fragran",
-      "ev_ebitda": 14.485,
-      "ev_revenue": 2.492,
-      "pe": 231.62857
+      "ev_ebitda": 14.098,
+      "ev_revenue": 2.425,
+      "pe": 225.17143
     },
     {
       "ticker": "GIVN.SW",
       "name": "GIVAUDAN N",
-      "ev_ebitda": 28.292,
-      "ev_revenue": 6.043,
-      "pe": 42.327168
+      "ev_ebitda": 27.627,
+      "ev_revenue": 5.901,
+      "pe": 41.21714
     },
     {
       "ticker": "DSFIR.AS",
       "name": "DSM FIRMENICH AG",
-      "ev_ebitda": 23.754,
-      "ev_revenue": 3.757,
+      "ev_ebitda": 23.964,
+      "ev_revenue": 3.79,
       "pe": null
     },
     {
       "ticker": "TATE.L",
       "name": "TATE & LYLE PLC ORD 29 1/6P",
-      "ev_ebitda": 8.895,
-      "ev_revenue": 1.712,
-      "pe": 37.466663
+      "ev_ebitda": 8.941,
+      "ev_revenue": 1.721,
+      "pe": 37.73333
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [],
+  "notes": []
 }

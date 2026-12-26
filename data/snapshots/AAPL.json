@@ -6,9 +6,9 @@
   "fx_rate": 1.0,
   "sector": "Technology",
   "industry": "Consumer Electronics",
-  "price": 332.67,
-  "shares": 14532.182,
-  "market_cap": 4834421.374976,
+  "price": 345.67,
+  "shares": 14532.1828416698,
+  "market_cap": 5023339.64288,
   "beta": 1.071,
   "week52_low": 243.42,
   "week52_high": 360.83,
@@ -70,40 +70,47 @@
     {
       "ticker": "MSFT",
       "name": "Microsoft Corporation",
-      "ev_ebitda": 16.22,
-      "ev_revenue": 9.63,
-      "pe": 22.348122
+      "ev_ebitda": 17.185,
+      "ev_revenue": 10.203,
+      "pe": 24.354385
     },
     {
       "ticker": "GOOGL",
       "name": "Alphabet Inc.",
-      "ev_ebitda": 17.295,
-      "ev_revenue": 6.811,
-      "pe": 13.921149
+      "ev_ebitda": 18.889,
+      "ev_revenue": 7.439,
+      "pe": 15.295562
     },
     {
       "ticker": "META",
       "name": "Meta Platforms, Inc.",
-      "ev_ebitda": 15.401,
-      "ev_revenue": 7.406,
-      "pe": 22.488571
+      "ev_ebitda": 16.491,
+      "ev_revenue": 7.931,
+      "pe": 25.14125
     },
     {
       "ticker": "DELL",
       "name": "Dell Technologies Inc.",
-      "ev_ebitda": 9.222,
-      "ev_revenue": 1.187,
-      "pe": 12.588954
+      "ev_ebitda": 11.086,
+      "ev_revenue": 1.427,
+      "pe": 15.391756
     },
     {
       "ticker": "HPQ",
       "name": "HP Inc.",
-      "ev_ebitda": 7.073,
-      "ev_revenue": 0.515,
-      "pe": 10.503818
+      "ev_ebitda": 7.987,
+      "ev_revenue": 0.582,
+      "pe": 12.291044
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [
+    "interest expense 2024",
+    "interest expense 2025",
+    "interest expense 2026"
+  ],
+  "notes": [
+    "Minority interest not reported by the source: treated as 0"
+  ]
 }

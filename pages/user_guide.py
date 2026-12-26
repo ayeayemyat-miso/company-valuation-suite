@@ -1,5 +1,12 @@
-import streamlit as st
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import pandas as pd
+import streamlit as st
+
+from valuation import case_study as cs  # noqa: E402
 
 st.set_page_config(page_title="User Guide - Valuation Suite", layout="wide")
 
@@ -68,6 +75,9 @@ blockquote {
     border-left: 4px solid #0d47a1;
     margin: 15px 0;
 }
+.stButton button p {
+    color: white !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -112,10 +122,10 @@ data_source_df = pd.DataFrame({
         "Financials → Income Statement → EBITDA",
         "Financials → Balance Sheet → Total Debt",
         "Financials → Balance Sheet → Cash & Equivalents",
-        "Historical Data → Select 1 Year → Download CSV"
+        "Historical Data → 1 year (or use the ticker input on the EV page)"
     ]
 })
-st.dataframe(data_source_df, use_container_width=True, hide_index=True)
+st.dataframe(data_source_df, width="stretch", hide_index=True)
 
 st.markdown("---")
 
@@ -129,15 +139,16 @@ col1, col2 = st.columns(2)
 with col1:
     st.markdown("""
     <div class="info-card">
+
     **📊 Enterprise Value (EV)**
     
-    **Formula:** EV = Market Cap + Total Debt - Cash
+    **Formula:** EV = Market Cap + Total Debt - Cash and short-term investments
     
     **What it means:** The true cost to buy the entire company.
     
     **Why it matters:** Two companies with same market cap can have different EV due to debt.
     
-    > 📝 **Note:** This is a simplified EV formula. Professional valuations also include preferred stock and minority interests. For most public companies, the simplified version is sufficient.
+    > 📝 **Note:** This is a simplified EV formula. A full version also adds minority interest and preferred stock. The EV page of this app includes minority interest.
     
     🔗 **See the Beginner EV Dashboard** for the full working implementation.
     </div>
@@ -145,6 +156,7 @@ with col1:
     
     st.markdown("""
     <div class="info-card">
+
     **📈 EV / Revenue Multiple**
     
     **Formula:** EV ÷ LTM Revenue
@@ -160,6 +172,7 @@ with col1:
 with col2:
     st.markdown("""
     <div class="info-card">
+
     **💰 EV / EBITDA Multiple**
     
     **Formula:** EV ÷ LTM EBITDA
@@ -174,12 +187,13 @@ with col2:
     
     st.markdown("""
     <div class="info-card">
+
     **📉 Discounted Cash Flow (DCF)**
     
-    **Formula:** Company Value = Σ(FCF ÷ (1+WACC)^t) + Terminal Value
+    **Formula:** Σ(FCF ÷ (1+WACC)^t) + Terminal Value ÷ (1+WACC)^n = Enterprise Value
     
     **Where:**
-    - **FCF** = Free Cash Flow (Operating Cash Flow - Capital Expenditures)
+    - **FCF** = Unlevered Free Cash Flow = EBIT × (1 − tax) + D&A − CapEx − increase in working capital (before interest, because WACC already covers the cost of debt)
     - **WACC** = Weighted Average Cost of Capital (discount rate reflecting risk)
     - **Terminal Value** = Value of cash flows beyond projection period
     
@@ -198,6 +212,7 @@ st.markdown("## 📊 Industry Benchmark Multiples (EV/Revenue)")
 
 st.markdown("""
 <div class="warning-card">
+
 **⚠️ Important:** These are GENERAL GUIDELINES only. Actual multiples vary by:
 - Market cycles (bull vs bear markets)
 - Interest rate environment
@@ -218,9 +233,9 @@ benchmark_df = pd.DataFrame({
     "What's Cheap": ["< 0.3x", "< 2x", "< 5x", "< 3x", "< 0.3x", "< 5x"],
     "What's Expensive": ["> 1.5x", "> 10x", "> 20x", "> 12x", "> 1.5x", "> 40x"]
 })
-st.dataframe(benchmark_df, use_container_width=True, hide_index=True)
+st.dataframe(benchmark_df, width="stretch", hide_index=True)
 
-st.caption("💡 Always compare to direct competitors for best results. Industry averages are a starting point, not a rule.")
+st.caption("Illustrative rules of thumb, not sourced market data. Industry averages are a starting point, not a rule.")
 
 st.markdown("---")
 
@@ -231,6 +246,7 @@ st.markdown("## 🎯 How to Determine Undervalued vs Overvalued")
 
 st.markdown("""
 <div class="success-card">
+
 **✅ Step-by-Step Interpretation Framework:**
 
 **1. Compare to Direct Competitors**
@@ -250,9 +266,9 @@ Look at 5-year historical multiples (Macrotrends).
 
 **4. Compare DCF Value to Current Price**
 Use the **DCF Valuation** dashboard.
-- DCF > Current Price = undervalued (consider buying)
-- DCF < Current Price = overvalued (consider selling)
-- Within ±10% = fairly valued
+- DCF > Current Price = undervalued **on your assumptions**
+- DCF < Current Price = overvalued **on your assumptions**
+- A small gap is within the error of the method: look at the sensitivity table first
 
 **5. Consider Qualitative Factors**
 - Is the company growing faster than peers? (justifies higher multiple)
@@ -264,6 +280,7 @@ Use the **DCF Valuation** dashboard.
 
 st.markdown("""
 <div class="warning-card">
+
 **⚠️ Critical Warning: Low Multiple Does NOT Automatically Mean "Cheap"**
 
 A stock is NOT undervalued just because its multiple is low. Low multiples may reflect:
@@ -282,63 +299,43 @@ st.markdown("---")
 # ============================================================================
 # SECTION 5: COMPLETE EXAMPLE (TESLA)
 # ============================================================================
-st.markdown("## 📝 Complete Example: Valuing Tesla (TSLA)")
+st.markdown("## 📝 Complete Example: Tesla FY2023 case study")
+st.markdown(f"**Step 1: Gather data** (reference Excel model, price of {cs.AS_OF})")
 
-st.markdown("**Step 1: Gather Data (from Yahoo Finance - April 2024)**")
+ev = cs.enterprise_value(cs.PRICE)
+st.dataframe(pd.DataFrame({
+    "Metric": ["Share price", "Diluted shares", "Market cap", "Total debt (set to zero in the model)", "Cash",
+               "Short-term investments", "Revenue FY2023", "EBITDA FY2023"],
+    "Value": [f"${cs.PRICE:,.2f}", f"{cs.SHARES:,.0f}M", f"${cs.PRICE * cs.SHARES:,.0f}M", f"${cs.DEBT:,.0f}M",
+              f"${cs.CASH:,.0f}M", f"${cs.SHORT_TERM_INVESTMENTS:,.0f}M", f"${cs.REVENUE:,.0f}M", f"${cs.EBITDA:,.0f}M"],
+}), width="stretch", hide_index=True)
 
-tesla_data = pd.DataFrame({
-    "Metric": ["Share Price", "Diluted Shares", "Market Cap", "Total Debt", "Cash", "LTM Revenue", "LTM EBITDA"],
-    "Value": ["$147.05", "3,179M", "$467,472M", "$0M", "$16,398M", "$96,773M", "$13,558M"]
-})
-st.dataframe(tesla_data, use_container_width=True, hide_index=True)
+st.markdown(f"""
+**Step 2: Enterprise value and multiples**
 
-st.markdown("""
-**Step 2: Calculate Enterprise Value & Multiples**
+- EV = {cs.PRICE * cs.SHARES:,.0f} + {cs.DEBT:,.0f} − {cs.CASH:,.0f} − {cs.SHORT_TERM_INVESTMENTS:,.0f} = **{ev:,.0f}** (USD millions)
+- EV/Revenue = {ev:,.0f} ÷ {cs.REVENUE:,.0f} = **{ev / cs.REVENUE:.2f}x**
+- EV/EBITDA = {ev:,.0f} ÷ {cs.EBITDA:,.0f} = **{ev / cs.EBITDA:.1f}x**
 
-- EV = $467,472M + $0M - $16,398M = **$451,074M**
-- EV/Revenue = $451,074M ÷ $96,773M = **4.66x**
-- EV/EBITDA = $451,074M ÷ $13,558M = **33.3x**
-
-**Step 3: Compare to Peers (Apples-to-Apples)**
+**Step 3: Compare with car makers** (same date, FY2023 figures)
 """)
+st.dataframe(pd.DataFrame([{"Peer": p["Company Name"], "EV/Revenue": f"{p['EV/Rev LTM']:.2f}x",
+                            "EV/EBITDA": f"{p['EV/EBITDA LTM']:.1f}x"} for p in cs.sample_peers()]),
+             width="stretch", hide_index=True)
 
-# Separate peer comparisons
-st.markdown("**Auto / EV Peers (Direct Comparison):**")
+gap = cs.PRICE / cs.DCF_PER_SHARE - 1
+st.markdown(f"""
+**Step 4: What the numbers say**
 
-auto_peers_df = pd.DataFrame({
-    "Peer": ["BYD", "General Motors", "Volkswagen"],
-    "EV/Revenue": ["4.64x", "0.84x", "0.58x"],
-    "EV/EBITDA": ["13.24x", "6.25x", "3.41x"]
-})
-st.dataframe(auto_peers_df, use_container_width=True, hide_index=True)
+- **Comps:** Tesla trades at several times the multiples of car makers. On car-maker multiples alone it would be worth
+  far less, so the price must include growth or businesses that these peers do not have.
+- **DCF:** the case-study model gives **\\${cs.DCF_PER_SHARE:,.2f}** per share, so the price of \\${cs.PRICE:,.2f} was
+  {gap:.0%} above it. A half-point change in WACC and growth moves the result by more than that gap, so the DCF
+  alone does not show a clear mispricing.
+- **Next question:** which growth and margin would justify the price? The reverse DCF on the Company Valuation page
+  answers that.
 
-st.markdown("""
-**Analysis vs Auto Peers:**
-- Tesla's 4.66x is **ABOVE** traditional auto (0.5x-1.5x) → premium for growth expectations
-- This premium is typical for EV/New Energy companies
-
-**Tech Peers (For Growth Context Only - NOT Direct Comparison):**
-""")
-
-tech_peers_df = pd.DataFrame({
-    "Peer": ["Nvidia"],
-    "EV/Revenue": ["31.02x"],
-    "EV/EBITDA": ["53.12x"]
-})
-st.dataframe(tech_peers_df, use_container_width=True, hide_index=True)
-
-st.markdown("""
-> ⚠️ **Note:** Comparing Tesla to Nvidia is NOT an apples-to-apples comparison (different industries). Tech peers are shown ONLY to provide context on growth company valuations.
-
-**Step 4: Final Verdict (April 2024)**
-
-✅ Tesla appears **FAIRLY VALUED to SLIGHTLY OVERVALUED**
-
-- Trading at premium to legacy auto (justified by growth expectations)
-- DCF (assuming reasonable growth and WACC) suggests fair value ~$140-150 per share
-- Current price ~$147 falls within fair value range
-
-**Conclusion:** HOLD - Wait for pullback to $130-140 for entry
+This is a worked example of the method, not advice to buy, hold or sell.
 """)
 
 st.markdown("---")
@@ -359,7 +356,7 @@ mistakes_df = pd.DataFrame({
         "Assuming Low Multiple = Undervalued"
     ],
     "Explanation": [
-        "Always use DILUTED shares outstanding. Basic shares understate true equity value.",
+        "Diluted shares include stock options and awards; basic shares leave them out and understate equity value. The case study uses diluted shares. The Company Valuation page uses basic shares of all classes, because that is what the free data gives.",
         "Cash is non-operating. EV = Market Cap + Debt - Cash. Ignoring cash overstates EV.",
         "Don't compare Tesla to a software company. Different industries have different norms.",
         "LTM = historical last 12 months. FY1 = forward estimates. Don't mix them.",
@@ -368,7 +365,7 @@ mistakes_df = pd.DataFrame({
         "A low multiple may reflect risk, weak growth, or structural problems - not just cheap valuation."
     ]
 })
-st.dataframe(mistakes_df, use_container_width=True, hide_index=True)
+st.dataframe(mistakes_df, width="stretch", hide_index=True)
 
 st.markdown("---")
 
@@ -379,6 +376,7 @@ st.markdown("## 📋 Quick Reference Card")
 
 st.markdown("""
 <div class="warning-card">
+
 **📊 Valuation Multiples - Typical Ranges (Market-Dependent)**
 
 > ⚠️ These ranges vary by market cycle. Use as general guidance only.
@@ -391,20 +389,22 @@ multiples_ref_df = pd.DataFrame({
     "Average": ["2x - 8x", "8x - 15x", "15x - 25x"],
     "High (Expensive)": ["> 10x", "> 20x", "> 30x"]
 })
-st.dataframe(multiples_ref_df, use_container_width=True, hide_index=True)
+st.dataframe(multiples_ref_df, width="stretch", hide_index=True)
+
+st.caption("Illustrative rules of thumb, not sourced market data.")
 
 st.markdown("""
-**🎯 Decision Framework:**
+**🎯 Reading Framework:**
 
-| If your multiple is... | Compared to... | Action |
+| If your multiple is... | Compared to... | What it means |
 |------------------------|----------------|--------|
 | Significantly LOWER | Industry average | 🟢 Investigate why. Could be opportunity OR value trap. |
-| AROUND the same | Industry average | 🟡 HOLD / Fairly valued |
+| AROUND the same | Industry average | 🟡 Priced in line with the industry |
 | Significantly HIGHER | Industry average | 🔴 Investigate if justified by growth. Could be overvalued. |
 
 **📈 Growth Adjustments:**
-- High growth (20%+ revenue growth) → Can justify 2-3x higher multiples
-- Low growth (0-5% revenue growth) → Should trade at discount to average
+- Higher growth can justify a higher multiple, if the growth earns more than the cost of capital
+- Low growth usually goes with a lower multiple
 
 **⚠️ Remember:** A low multiple alone does NOT make a company undervalued. Always investigate the WHY.
 """)
@@ -419,15 +419,15 @@ st.markdown("## 🔗 Ready to Value a Company?")
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    if st.button("📊 Go to EV Dashboard", key="go_beginner", use_container_width=True):
+    if st.button("📊 Go to EV Dashboard", key="go_beginner", width="stretch"):
         st.switch_page("pages/beginner_ev.py")
 
 with col2:
-    if st.button("🏢 Go to Comps Dashboard", key="go_intermediate", use_container_width=True):
+    if st.button("🏢 Go to Comps Dashboard", key="go_intermediate", width="stretch"):
         st.switch_page("pages/intermediate_comps.py")
 
 with col3:
-    if st.button("📈 Go to DCF Dashboard", key="go_advanced", use_container_width=True):
+    if st.button("📈 Go to DCF Dashboard", key="go_advanced", width="stretch"):
         st.switch_page("pages/advanced_dcf.py")
 
 # ============================================================================

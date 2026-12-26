@@ -6,18 +6,18 @@
   "fx_rate": 1.0,
   "sector": "Industrials",
   "industry": "Airlines",
-  "price": 26.74,
-  "shares": 1035.847831,
-  "market_cap": 27698.569216,
+  "price": 26.93,
+  "shares": 1035.8478282955812,
+  "market_cap": 27895.382016,
   "beta": 0.869,
   "week52_low": 21.12,
-  "week52_high": 30.15,
+  "week52_high": 30.02,
   "target_low": 25.0,
-  "target_mean": 29.00238,
+  "target_mean": 29.47143,
   "target_high": 33.0,
   "revenue_estimates": {
-    "0y": 15971.92666,
-    "+1y": 17641.69553
+    "0y": 15987.86434,
+    "+1y": 17568.60935
   },
   "cash": 2733.4,
   "short_term_investments": 812.4,
@@ -70,40 +70,43 @@
     {
       "ticker": "EZJ.L",
       "name": "EASYJET PLC ORD 27 2/7P",
-      "ev_ebitda": 14.548,
+      "ev_ebitda": 12.796,
       "ev_revenue": 0.462,
-      "pe": 233.33334
+      "pe": 231.93333
     },
     {
       "ticker": "WIZZ.L",
       "name": "WIZZ AIR HOLDINGS PLC ORD GBP0.",
-      "ev_ebitda": 19.969,
-      "ev_revenue": 1.04,
+      "ev_ebitda": 20.515274285885052,
+      "ev_revenue": 1.068604637184181,
       "pe": null
     },
     {
       "ticker": "IAG.L",
       "name": "INTERNATIONAL CONSOLIDATED AIRL",
-      "ev_ebitda": 4.241,
-      "ev_revenue": 0.757,
-      "pe": 8.342857
+      "ev_ebitda": 4.739832519297617,
+      "ev_revenue": 0.8463435221065922,
+      "pe": 8.298215
     },
     {
       "ticker": "LHA.DE",
       "name": "DEUTSCHE LUFTHANSA AG         V",
-      "ev_ebitda": 5.175,
-      "ev_revenue": 0.398,
-      "pe": 11.335
+      "ev_ebitda": 5.159,
+      "ev_revenue": 0.396,
+      "pe": 11.165
     },
     {
       "ticker": "AF.PA",
       "name": "AIR FRANCE -KLM",
-      "ev_ebitda": 4.072,
-      "ev_revenue": 0.447,
-      "pe": 3.3942919
+      "ev_ebitda": 4.063,
+      "ev_revenue": 0.446,
+      "pe": 3.449679
     }
   ],
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-26",
   "source": "Yahoo Finance via yfinance",
-  "missing": []
+  "missing": [],
+  "notes": [
+    "Minority interest not reported by the source: treated as 0"
+  ]
 }

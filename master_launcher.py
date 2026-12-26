@@ -20,8 +20,8 @@ st.markdown("---")
 
 st.markdown("### 🏦 Value any listed company")
 st.markdown("Enter a ticker: financials load automatically, assumptions start from the company's own history, "
-            "and you get a DCF, peer multiples and a per-share football field against the current price.")
-if st.button("Open Company Valuation", type="primary", use_container_width=True):
+            "and you get a DCF, a reverse DCF, comps against the peers you choose and a per-share football field against the current price.")
+if st.button("Open Company Valuation", type="primary", width="stretch"):
     st.switch_page("pages/company_valuation.py")
 
 st.markdown("---")
@@ -33,21 +33,21 @@ with col1:
     st.markdown("### 📊")
     st.markdown("**Enterprise Value**")
     st.caption("EV, Multiples & 52-Week Ranges")
-    if st.button("Launch Beginner Tool", use_container_width=True, type="primary"):
+    if st.button("Launch Beginner Tool", width="stretch", type="primary"):
         st.switch_page("pages/beginner_ev.py")
 
 with col2:
     st.markdown("### 🏢")
     st.markdown("**Comps Analysis**")
     st.caption("Peer Multiples & Valuation")
-    if st.button("Launch Comps Tool", use_container_width=True, type="primary"):
+    if st.button("Launch Comps Tool", width="stretch", type="primary"):
         st.switch_page("pages/intermediate_comps.py")
 
 with col3:
     st.markdown("### 📈")
     st.markdown("**DCF Model**")
     st.caption("Discounted Cash Flow")
-    if st.button("Launch Advanced Tool", use_container_width=True, type="primary"):
+    if st.button("Launch Advanced Tool", width="stretch", type="primary"):
         st.switch_page("pages/advanced_dcf.py")
 
 st.markdown("---")

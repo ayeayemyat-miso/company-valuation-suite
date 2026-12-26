@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
 from .dcf import dcf_valuation
-from .drivers import Drivers, build_forecast, linear_fade
+from .drivers import Drivers, build_forecast, linear_fade, terminal_year_fcf
 
 
 @dataclass(frozen=True)
@@ -25,10 +25,12 @@ class ValuationInputs:
 
 
 def value_per_share(inp: ValuationInputs) -> float:
-    fcfs = [r.fcf for r in build_forecast(inp.base_revenue, inp.base_year, inp.drivers)]
-    return dcf_valuation(fcfs, inp.rate, inp.terminal_growth, cash=inp.cash, debt=inp.debt,
+    rows = build_forecast(inp.base_revenue, inp.base_year, inp.drivers)
+    return dcf_valuation([r.fcf for r in rows], inp.rate, inp.terminal_growth, cash=inp.cash, debt=inp.debt,
                          other_claims=inp.other_claims, shares=inp.shares,
-                         mid_year=inp.mid_year).value_per_share
+                         mid_year=inp.mid_year,
+                         terminal_fcf=terminal_year_fcf(rows[-1], inp.drivers, inp.terminal_growth)
+                         ).value_per_share
 
 
 def solve(f: Callable[[float], float], target: float, lo: float, hi: float,
@@ -67,7 +69,8 @@ MARGIN_RANGE = (-0.20, 0.80)
 
 
 def implied_growth(inp: ValuationInputs, price: float) -> Optional[float]:
-    """Constant revenue growth for every forecast year that makes value = price."""
+    """Constant revenue growth for every forecast year that makes value = price.
+    After the forecast, growth drops to the perpetuity rate."""
     n = inp.drivers.years
 
     def f(g):
