@@ -17,7 +17,7 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 ## 📋 Features
 
 ### ⭐ Company Valuation (any listed company)
-- **Auto-loaded data:** 4 years of income statement, cash flow and balance sheet items, price, shares, beta and analyst revenue consensus (Yahoo Finance via yfinance). Missing items are flagged, not hidden.
+- **Auto-loaded data:** 4 years of income statement, cash flow and balance sheet items, price, shares, beta and analyst revenue consensus (Yahoo Finance via yfinance). Missing items are flagged, not hidden. If Yahoo refuses its quote (it does this to some servers), price, share count, sector and beta come from its price history, balance sheet and search instead, and the page says so.
 - **Saved snapshots** of six example companies (Tesla, Apple, Microsoft, CRH, Ryanair, Kerry Group) so the demo works even when Yahoo Finance rate-limits the server.
 - **Driver-based forecast:** revenue growth (consensus for years 1-2, then a fade to terminal growth), EBIT margin path, tax rate, D&A, CapEx and working-capital investment. Each default shows where it came from.
 - **WACC from data:** risk-free rate from FRED (US 10Y Treasury) or the ECB (euro area AAA 10Y), CAPM cost of equity, cost of debt from interest expense / debt, market-value weights.

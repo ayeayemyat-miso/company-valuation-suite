@@ -17,6 +17,8 @@ from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from . import quote_fallback
+
 SNAPSHOT_DIR = Path(__file__).resolve().parent.parent / "data" / "snapshots"
 MILLION = 1e6
 
@@ -64,6 +66,7 @@ class PeerMultiples:
     ev_ebitda: Optional[float] = None
     ev_revenue: Optional[float] = None
     pe: Optional[float] = None
+    as_of: str = ""                 # set only when dated multiples replaced a refused quote
 
 
 @dataclass
@@ -79,6 +82,7 @@ class CompanyData:
     shares: Optional[float] = None  # millions
     market_cap: Optional[float] = None
     beta: Optional[float] = None
+    beta_source: str = ""
     week52_low: Optional[float] = None
     week52_high: Optional[float] = None
     target_low: Optional[float] = None
@@ -146,16 +150,20 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
     ticker = ticker.strip().upper()
     try:
         tk = yf.Ticker(ticker)
-        info = tk.info or {}
         inc, cf, bs = tk.income_stmt, tk.cashflow, tk.balance_sheet
     except Exception as e:  # network, rate limit, unknown ticker
         raise RuntimeError(f"Could not download data for {ticker}: {type(e).__name__}: {e}") from e
-    if not info or inc is None or inc.empty:
+    if inc is None or inc.empty:
         raise RuntimeError(f"No financial statements found for {ticker}. Check the ticker symbol.")
-    if not (info.get("currentPrice") or info.get("regularMarketPrice")) and not info.get("currency"):
-        # Statements arrived but the quote did not: Yahoo blocks quotes for some servers. Raising (instead of
-        # returning half a company) shows a clear message and keeps the page from caching the gap for hours.
-        raise RuntimeError(f"Yahoo Finance sent the statements of {ticker} but refused its price and share count.")
+    info = _quote(tk)
+    if not info:
+        # Statements arrived but the quote did not: Yahoo blocks quotes for some servers. When the second route
+        # fails too, raise: half a company would be shown, and cached by the page for hours.
+        try:
+            info = _second_route(tk, ticker, inc, bs)
+        except Exception as e:
+            raise RuntimeError(f"Yahoo Finance sent the statements of {ticker} but refused its price and share count, "
+                               f"and the second route failed: {e}.") from e
 
     cd = CompanyData(ticker=ticker, source="Yahoo Finance via yfinance", as_of=date.today().isoformat())
     cd.name = info.get("longName") or info.get("shortName") or ticker
@@ -178,6 +186,9 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
     cd.target_low, cd.target_mean, cd.target_high = (price("targetLowPrice"), price("targetMeanPrice"),
                                                      price("targetHighPrice"))
     cd.beta = _num(info.get("beta"))
+    if info.get("fallbackNote"):
+        cd.notes.append(info["fallbackNote"])
+        cd.beta_source = "Calculated here: 5 years of monthly returns against the S&P 500."
     cd.market_cap = _m(_num(info.get("marketCap")))
     cd.shares = total_shares(cd.market_cap, cd.price, _m(_num(info.get("impliedSharesOutstanding"))),
                              _m(_num(info.get("sharesOutstanding"))))
@@ -244,6 +255,25 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
     return cd
 
 
+def _quote(tk) -> dict:
+    """yfinance's info, or {} when Yahoo refused it (an error, or a reply without price and currency)."""
+    try:
+        info = tk.info or {}
+    except Exception:
+        return {}
+    return info if info.get("currentPrice") or info.get("regularMarketPrice") or info.get("currency") else {}
+
+
+def _second_route(tk, ticker: str, inc, bs) -> dict:
+    revenue = next((v for v in (_row(inc, INCOME["revenue"], c) for c in inc.columns) if v), 0.0)
+    has_bs = bs is not None and not bs.empty
+    item = lambda key: (_row(bs, BALANCE[key], bs.columns[0]) or 0.0) if has_bs else 0.0
+    return quote_fallback.build_info(
+        tk, ticker, annual_revenue=revenue,
+        net_claims=item("debt") + item("minority_interest") - item("cash") - item("short_term_investments"),
+        has_current_assets=not has_bs or "Current Assets" in bs.index, fx_rate=_fx_rate, minor_units=MINOR_UNITS)
+
+
 def drop_unfinished_years(cd: CompanyData, balance_years: List[int]) -> List[YearData]:
     """Start the valuation from the latest year that has both full statements and a balance sheet.
     Mixing a newer revenue figure with an older balance sheet would lose a year of cash flow.
@@ -270,11 +300,17 @@ def total_shares(market_cap: Optional[float], price: Optional[float], implied: O
 
 def fetch_peer(ticker: str) -> PeerMultiples:
     import yfinance as yf
+    tk = yf.Ticker(ticker)
+    info = _quote(tk)
+    if info:
+        return peer_from_info(ticker, info, _fx_rate)
     try:
-        info = yf.Ticker(ticker).info or {}
+        v = quote_fallback.peer_values(tk, ticker)
     except Exception:
         return PeerMultiples(ticker=ticker)
-    return peer_from_info(ticker, info, _fx_rate)
+    pos = lambda x: x if x is not None and x > 0 else None
+    return PeerMultiples(ticker=ticker, ev_ebitda=pos(v["ev_ebitda"]), ev_revenue=pos(v["ev_revenue"]),
+                         pe=pos(v["pe"]), as_of=v["as_of"])
 
 
 MINOR_UNITS = {"GBp": "GBP", "GBX": "GBP", "ILA": "ILS", "ZAc": "ZAR"}  # quoted in 1/100 of the currency

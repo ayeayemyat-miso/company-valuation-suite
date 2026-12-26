@@ -99,7 +99,7 @@ def derive_defaults(cd: CompanyData, risk_free: float) -> Defaults:
         why["nwc"] = "Revenue did not grow in the last 3 years, so history gives no ratio: 5% placeholder."
 
     beta = cd.beta if cd.beta and 0.2 < cd.beta < 3 else 1.0
-    why["beta"] = "Yahoo Finance beta (5-year monthly vs index)." if beta == cd.beta else "No usable beta: 1.0 placeholder."
+    why["beta"] = (cd.beta_source or "Yahoo Finance beta (5-year monthly vs index).") if beta == cd.beta else "No usable beta: 1.0 placeholder."
 
     ie = hist[-1].interest_expense
     if ie and cd.debt and cd.debt > 0:

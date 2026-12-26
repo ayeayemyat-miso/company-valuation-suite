@@ -5,7 +5,7 @@ import types
 import pandas as pd
 import pytest
 
-from valuation import data, market
+from valuation import checks, data, market, quote_fallback
 
 Y1, Y2 = pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31")
 
@@ -146,8 +146,125 @@ def test_history_is_kept_when_no_year_is_complete(fake):
     assert data.fetch_live("test").latest.year == 2025
 
 
-def test_blocked_quote_is_an_error_not_half_a_company(fake):
-    """Seen on Streamlit Cloud: statements load, but price, currency and shares do not."""
-    fake(info={"trailingPegRatio": None, "maxAge": 1})
+# ---------------------------------------------------------------- Yahoo refuses the quote (seen on Streamlit Cloud)
+
+BLOCKED = {"trailingPegRatio": None, "maxAge": 1}
+MONTHS = pd.date_range("2021-01-31", periods=61, freq="ME")
+INDEX = [100.0]
+for n in range(60):
+    INDEX.append(INDEX[-1] * (1.04 if n % 3 else 0.95))
+
+
+def row(value, currency="USD", day="2025-12-31"):
+    return {"date": day, "value": value, "currency": currency}
+
+
+@pytest.fixture
+def blocked(monkeypatch, fake):
+    """price 50 x 100m shares; the EV/Revenue of 2.6 on revenue 2,000 less net debt 200 gives the same 5,000."""
+    def install(shares=100e6, reporting="USD", quoted="USD", price=50.0, ev_revenue=2.6, profile=None, bank=False,
+                **attrs):
+        def history(self, period=None, interval="1d", **kw):
+            if self.ticker.endswith("=X"):
+                return pd.DataFrame({"Close": [self.fx]}, index=[Y1])
+            if interval == "1mo":
+                stock = [100.0]
+                for a, b in zip(INDEX, INDEX[1:]):
+                    stock.append(stock[-1] * (1 + 1.5 * (b / a - 1)))
+                return pd.DataFrame({"Close": INDEX if self.ticker == "^GSPC" else stock}, index=MONTHS)
+            return pd.DataFrame({"Close": [price * 0.8, price]}, index=[Y2, Y1])
+        series = {quote_fallback.SHARES: [row(90e6, reporting, "2025-06-30"), row(shares, reporting)]}
+        if ev_revenue:
+            series[quote_fallback.EV_REVENUE] = [row(ev_revenue, None)]
+        monkeypatch.setattr(quote_fallback, "timeseries", lambda tk, t, types: series)
+        found = {"sector": "Financial Services", "industry": "Insurance\u2014Life"} if profile is None else profile
+        monkeypatch.setattr(quote_fallback, "company_profile", lambda t: found)
+        assets = frame({"Current Assets": [900e6, 800e6]})
+        fake(**{"info": BLOCKED, 
+                "balance_sheet": FakeTicker.balance_sheet if bank else pd.concat([FakeTicker.balance_sheet, assets]),
+                "history": history, "history_metadata": {"currency": quoted, "longName": "Test plc"},
+                **attrs})
+    return install
+
+
+def test_second_route_fills_the_blocked_quote(blocked):
+    blocked()
+    cd = data.fetch_live("test")
+    assert (cd.name, cd.price, cd.shares, cd.market_cap, cd.currency) == ("Test plc", 50, 100, 5000, "USD")
+    assert cd.beta == pytest.approx(1.5) and "Calculated here" in cd.beta_source
+    assert (cd.week52_low, cd.week52_high) == (40, 50)
+    assert cd.industry == "Insurance - Life"
+    assert "refused its quote" in cd.notes[0] and "2025-12-31" in cd.notes[0]
+
+
+def test_second_route_runs_when_the_quote_raises(blocked):
+    def fail(self):
+        raise OSError("401")
+    blocked(info=property(fail))
+    assert data.fetch_live("test").shares == 100
+
+
+def test_second_route_converts_pence_and_reporting_currency(blocked):
+    """Quoted in pence, reports in USD: 5000 pence = GBP 50; statements at 0.8."""
+    blocked(quoted="GBp", price=5000.0, ev_revenue=(5000 / 0.8 + 200) / 2000, fx=0.8)
+    cd = data.fetch_live("test")
+    assert (cd.currency, cd.financial_currency, cd.price, cd.shares) == ("GBP", "USD", 50, 100)
+    assert cd.latest.revenue == pytest.approx(1600)
+
+
+def test_depositary_receipt_is_refused(blocked):
+    """Like Alibaba: 8 ordinary shares per receipt, so shares x price is 8 times too high."""
+    blocked(shares=800e6)
+    with pytest.raises(RuntimeError, match="depositary receipt"):
+        data.fetch_live("test")
+
+
+def test_fast_growth_is_not_mistaken_for_a_receipt(blocked):
+    """Like Nvidia: EV/Revenue uses the last 12 months, far above the last fiscal year."""
+    days = pd.to_datetime(["2025-12-31", "2025-09-30", "2025-06-30", "2025-03-31"])
+    quarters = pd.DataFrame([[1000e6] * 4], index=["Total Revenue"], columns=days)
+    blocked(ev_revenue=1.3, quarterly_income_stmt=quarters)
+    assert data.fetch_live("test").shares == 100
+    blocked(ev_revenue=1.3)
+    with pytest.raises(RuntimeError):
+        data.fetch_live("test")
+    half_years = quarters.set_axis(pd.to_datetime(["2025-12-31", "2025-06-30", "2024-12-31", "2024-06-30"]), axis=1)
+    assert quote_fallback.last_12_months(half_years, 7.0) == 7.0
+
+
+def test_bank_debt_does_not_look_like_a_receipt(blocked):
+    """Like JPMorgan: EV means little for a bank, so only a gross mismatch (Berkshire B shares) is refused."""
+    blocked(ev_revenue=1.0, bank=True)             # implies 1,800 against 5,000
+    assert data.fetch_live("test").shares == 100
+    blocked(shares=0.1e6, bank=True)
+    with pytest.raises(RuntimeError):
+        data.fetch_live("test")
+
+
+def test_unchecked_share_count_is_noted(blocked):
+    blocked(ev_revenue=None)
+    assert "could not be cross-checked" in data.fetch_live("test").notes[0]
+
+
+def test_bank_is_recognised_without_a_sector(blocked):
+    blocked(profile={}, bank=True)
+    assert checks.is_financial(*(lambda c: (c.sector, c.industry))(data.fetch_live("test")))
+    blocked(profile={})
+    assert data.fetch_live("test").sector == ""
+
+
+def test_both_routes_blocked_is_an_error_not_half_a_company(blocked):
+    blocked(history=lambda self, **kw: pd.DataFrame())
     with pytest.raises(RuntimeError, match="refused its price"):
         data.fetch_live("test")
+
+
+def test_too_few_months_give_no_beta():
+    s = pd.Series(INDEX[:20], index=MONTHS[:20])
+    assert quote_fallback.monthly_beta(s, s) is None
+
+
+def test_peer_uses_dated_multiples_when_blocked(blocked):
+    blocked()
+    p = data.fetch_peer("test")
+    assert (p.ev_revenue, p.ev_ebitda, p.as_of) == (2.6, None, "2025-12-31")

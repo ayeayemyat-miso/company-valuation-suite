@@ -408,6 +408,9 @@ if peers:
     st.caption(f"Trailing multiples from Yahoo Finance, applied to {cd.ticker}'s fiscal {latest.year} figures. "
                "For a growing company this gives a somewhat low range. Negative or missing multiples are excluded. "
                "Peers that report in another currency are recalculated at spot FX. Ranges use the 25th-75th percentile of peers, so one outlier cannot stretch the bar.")
+    if dated := [f"{p.ticker} ({p.as_of})" for p in peers if p.as_of]:
+        st.caption("ℹ️ Yahoo refused the current quote, so its latest dated multiples are used, which can differ from "
+                   "today's: " + ", ".join(dated) + ".")
     for name, attr, metric, mname in [("EV/EBITDA", "ev_ebitda", ebitda_ltm, f"EBITDA {latest.year}"),
                                       ("EV/Revenue", "ev_revenue", latest.revenue, f"revenue {latest.year}")]:
         s = comps.multiple_stats(name, [getattr(p, attr) for p in peers])
