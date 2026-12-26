@@ -99,6 +99,15 @@ pip install -r requirements.txt
 streamlit run master_launcher.py
 ```
 
+## 🐳 Run it on your own server
+
+For a server that already runs Docker and Traefik. No port is opened on the server itself; Traefik provides HTTPS.
+
+```bash
+cp .env.example .env      # set DOMAIN and the Traefik names
+docker compose up -d --build
+```
+
 ## 🧪 Tests
 
 ```bash
