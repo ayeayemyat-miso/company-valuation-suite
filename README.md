@@ -10,9 +10,9 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 
 ## 🚀 Live Demo
 
-**[Open the live app](https://company-valuation-suite-yqnknmx67cectkmnqmfouf.streamlit.app/)**
+**[Open the live app](https://valuation.htetloveayeayemyat.io/)**
 
-> Hosted on Streamlit Community Cloud. If the app has been idle, click "Yes, get this app back up!" and wait about 30 seconds.
+> Backup copy on [Streamlit Community Cloud](https://company-valuation-suite-yqnknmx67cectkmnqmfouf.streamlit.app/): if it has been idle, click "Yes, get this app back up!" and wait about 30 seconds.
 
 ## 📋 Features
 
