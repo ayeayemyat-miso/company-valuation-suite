@@ -44,6 +44,11 @@ BALANCE = {
     "short_term_investments": ["Other Short Term Investments", "Short Term Investments"],
     "debt": ["Total Debt"],
     "minority_interest": ["Minority Interest"],
+    "preferred": ["Preferred Stock Equity", "Preferred Stock"],
+    "leases": ["Capital Lease Obligations"],            # already inside Total Debt when Yahoo reports it
+    "long_term_investments": ["Investments And Advances"],
+    "financial_assets": ["Investmentin Financial Assets"],   # the two parts, when there is no total
+    "associates": ["Long Term Equity Investment"],
 }
 
 
@@ -93,6 +98,10 @@ class CompanyData:
     short_term_investments: Optional[float] = None
     debt: Optional[float] = None
     minority_interest: Optional[float] = None
+    preferred: Optional[float] = None
+    long_term_investments: Optional[float] = None   # book value: securities, associates and joint ventures
+    leases_in_debt: Optional[float] = None          # None = Yahoo shows no lease liabilities in total debt
+    dividends: Optional[Dict[str, float]] = None    # ex-date -> per share, after the balance sheet date; None = unknown
     balance_sheet_date: str = ""
     history: List[YearData] = field(default_factory=list)  # oldest first
     peers: List[PeerMultiples] = field(default_factory=list)
@@ -229,6 +238,14 @@ def fetch_live(ticker: str, peers: Optional[List[str]] = None) -> CompanyData:
         cd.short_term_investments = _m(_row(bs, BALANCE["short_term_investments"], col), fx)
         cd.debt = _m(_row(bs, BALANCE["debt"], col), fx)
         cd.minority_interest = _m(_row(bs, BALANCE["minority_interest"], col), fx)
+        cd.preferred = _m(_row(bs, BALANCE["preferred"], col), fx)
+        cd.leases_in_debt = _m(_row(bs, BALANCE["leases"], col), fx)
+        inv = _row(bs, BALANCE["long_term_investments"], col)
+        if inv is None:
+            parts = [_row(bs, BALANCE[p], col) for p in ("financial_assets", "associates")]
+            inv = sum(p for p in parts if p) if any(p is not None for p in parts) else None
+        cd.long_term_investments = _m(inv, fx)
+        cd.dividends = _dividends_after(tk, cd.balance_sheet_date, px_div)
     for attr, label in (("short_term_investments", "Short-term investments"),
                         ("minority_interest", "Minority interest")):
         if getattr(cd, attr) is None:
@@ -272,6 +289,16 @@ def _second_route(tk, ticker: str, inc, bs) -> dict:
         tk, ticker, annual_revenue=revenue,
         net_claims=item("debt") + item("minority_interest") - item("cash") - item("short_term_investments"),
         has_current_assets=not has_bs or "Current Assets" in bs.index, fx_rate=_fx_rate, minor_units=MINOR_UNITS)
+
+
+def _dividends_after(tk, day: str, px_div: float) -> Optional[Dict[str, float]]:
+    """Dividends per share that went ex after `day`, in the main currency unit; None when unknown."""
+    try:
+        paid = tk.history(period="2y", auto_adjust=False)["Dividends"]
+        out = {d.strftime("%Y-%m-%d"): float(v) / px_div for d, v in paid.items() if v > 0}
+    except Exception:
+        return None
+    return {d: v for d, v in out.items() if d > day}
 
 
 def drop_unfinished_years(cd: CompanyData, balance_years: List[int]) -> List[YearData]:

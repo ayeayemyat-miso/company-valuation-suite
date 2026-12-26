@@ -10,6 +10,7 @@
   "shares": 7426.194642470479,
   "market_cap": 3465285.206016,
   "beta": 1.057,
+  "beta_source": "",
   "week52_low": 349.2,
   "week52_high": 559.15,
   "target_low": 440.0,
@@ -23,6 +24,13 @@
   "short_term_investments": 55716.0,
   "debt": 56826.0,
   "minority_interest": 0.0,
+  "preferred": null,
+  "long_term_investments": 36348.0,
+  "leases_in_debt": 16532.0,
+  "dividends": {
+    "2026-08-20": 0.91,
+    "2026-11-19": 0.98
+  },
   "balance_sheet_date": "2026-06-30",
   "history": [
     {
@@ -72,35 +80,40 @@
       "name": "Apple Inc.",
       "ev_ebitda": 29.513,
       "ev_revenue": 10.57,
-      "pe": 38.49332
+      "pe": 38.49332,
+      "as_of": ""
     },
     {
       "ticker": "GOOGL",
       "name": "Alphabet Inc.",
       "ev_ebitda": 18.889,
       "ev_revenue": 7.439,
-      "pe": 15.295562
+      "pe": 15.295562,
+      "as_of": ""
     },
     {
       "ticker": "ORCL",
       "name": "Oracle Corporation",
       "ev_ebitda": 13.502,
       "ev_revenue": 6.881,
-      "pe": 20.484642
+      "pe": 20.484642,
+      "as_of": ""
     },
     {
       "ticker": "ADBE",
       "name": "Adobe Inc.",
       "ev_ebitda": 7.996,
       "ev_revenue": 3.063,
-      "pe": 11.455938
+      "pe": 11.455938,
+      "as_of": ""
     },
     {
       "ticker": "CRM",
       "name": "Salesforce, Inc.",
       "ev_ebitda": 12.192,
       "ev_revenue": 3.524,
-      "pe": 13.963458
+      "pe": 13.963458,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

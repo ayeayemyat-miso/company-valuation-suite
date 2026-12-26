@@ -67,5 +67,5 @@ def assumption_warnings(rate: float, growth: float, tv_share: float | None = Non
         w.append(f"The terminal value is {tv_share:.0%} of enterprise value, so the result depends "
                  "mostly on long-run assumptions. Check the WACC x growth sensitivity table.")
     if fcfs and fcfs[-1] <= 0:
-        w.append("Final-year free cash flow is not positive, so the terminal value is not meaningful.")
+        w.append("Free cash flow after the forecast is not positive, so the terminal value is not meaningful.")
     return w

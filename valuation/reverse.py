@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
-from .dcf import dcf_valuation
+from .dcf import dcf_valuation, ronic_terminal_fcf
 from .drivers import Drivers, build_forecast, linear_fade, terminal_year_fcf
 
 
@@ -22,15 +22,19 @@ class ValuationInputs:
     other_claims: float
     shares: float
     mid_year: bool = True
+    ronic: Optional[float] = None    # return on new investment after the forecast; None = keep the final-year ratios
+    roll_factor: float = 1.0         # from dcf.roll_forward
+    dividends_paid: float = 0.0
 
 
 def value_per_share(inp: ValuationInputs) -> float:
     rows = build_forecast(inp.base_revenue, inp.base_year, inp.drivers)
+    terminal = (ronic_terminal_fcf(rows[-1].nopat, inp.ronic) if inp.ronic is not None
+                else terminal_year_fcf(rows[-1], inp.drivers, inp.terminal_growth))
     return dcf_valuation([r.fcf for r in rows], inp.rate, inp.terminal_growth, cash=inp.cash, debt=inp.debt,
                          other_claims=inp.other_claims, shares=inp.shares,
-                         mid_year=inp.mid_year,
-                         terminal_fcf=terminal_year_fcf(rows[-1], inp.drivers, inp.terminal_growth)
-                         ).value_per_share
+                         mid_year=inp.mid_year, terminal_fcf=terminal, roll_factor=inp.roll_factor,
+                         dividends_paid=inp.dividends_paid).value_per_share
 
 
 def solve(f: Callable[[float], float], target: float, lo: float, hi: float,

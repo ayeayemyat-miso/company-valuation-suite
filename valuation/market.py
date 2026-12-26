@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import io
+import time
 import urllib.request
 from datetime import date, timedelta
 from dataclasses import dataclass
@@ -59,7 +60,12 @@ def _us_10y() -> RiskFree:
 def fetch_risk_free(currency: str) -> RiskFree:
     """Live 10Y government yield. Raises if every source fails."""
     if currency == "EUR":
-        rows = list(csv.DictReader(io.StringIO(_get(ECB_AAA_10Y))))
+        try:
+            text = _get(ECB_AAA_10Y)
+        except OSError:  # the ECB server drops a request now and then
+            time.sleep(1)
+            text = _get(ECB_AAA_10Y)
+        rows = list(csv.DictReader(io.StringIO(text)))
         d, v = _last_valid(rows, "TIME_PERIOD", "OBS_VALUE")
         return RiskFree(v, "ECB euro area AAA 10Y government bond yield", d)
     rf = _us_10y()

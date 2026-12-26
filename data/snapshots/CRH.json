@@ -10,6 +10,7 @@
   "shares": 665.2307120451978,
   "market_cap": 58872.918016,
   "beta": 1.186,
+  "beta_source": "",
   "week52_low": 78.62,
   "week52_high": 131.55,
   "target_low": 95.0,
@@ -23,6 +24,15 @@
   "short_term_investments": 0.0,
   "debt": 19705.0,
   "minority_interest": 1474.0,
+  "preferred": 1.0,
+  "long_term_investments": 502.0,
+  "leases_in_debt": 2052.0,
+  "dividends": {
+    "2026-03-06": 0.39,
+    "2026-05-15": 0.39,
+    "2026-08-14": 0.39,
+    "2026-11-13": 0.39
+  },
   "balance_sheet_date": "2025-12-31",
   "history": [
     {
@@ -72,35 +82,40 @@
       "name": "Vulcan Materials Company (Holdi",
       "ev_ebitda": 18.231,
       "ev_revenue": 5.241,
-      "pe": 33.874557
+      "pe": 33.874557,
+      "as_of": ""
     },
     {
       "ticker": "MLM",
       "name": "Martin Marietta Materials, Inc.",
       "ev_ebitda": 23.921,
       "ev_revenue": 7.401,
-      "pe": 42.241047
+      "pe": 42.241047,
+      "as_of": ""
     },
     {
       "ticker": "HEI.DE",
       "name": "Heidelberg Materials AG       I",
       "ev_ebitda": 9.584,
       "ev_revenue": 1.8,
-      "pe": 14.982533
+      "pe": 14.982533,
+      "as_of": ""
     },
     {
       "ticker": "HOLN.SW",
       "name": "HOLCIM N",
       "ev_ebitda": 16.313,
       "ev_revenue": 3.089,
-      "pe": 104.48572
+      "pe": 104.48572,
+      "as_of": ""
     },
     {
       "ticker": "CX",
       "name": "Cemex, S.A.B. de C.V. Sponsored",
       "ev_ebitda": 5.584,
       "ev_revenue": 1.092,
-      "pe": 57.1875
+      "pe": 57.1875,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

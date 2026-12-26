@@ -10,8 +10,9 @@
   "shares": 3952.7577423053467,
   "market_cap": 1555489.226752,
   "beta": 1.713,
+  "beta_source": "",
   "week52_low": 297.38,
-  "week52_high": 489.09,
+  "week52_high": 469.4,
   "target_low": 128.11,
   "target_mean": 407.37326,
   "target_high": 600.0,
@@ -23,6 +24,10 @@
   "short_term_investments": 27546.0,
   "debt": 14719.0,
   "minority_interest": 728.0,
+  "preferred": 0.0,
+  "long_term_investments": null,
+  "leases_in_debt": 6566.0,
+  "dividends": {},
   "balance_sheet_date": "2025-12-31",
   "history": [
     {
@@ -72,35 +77,40 @@
       "name": "General Motors Company",
       "ev_ebitda": 9.669,
       "ev_revenue": 0.973,
-      "pe": 20.05908
+      "pe": 20.05908,
+      "as_of": ""
     },
     {
       "ticker": "F",
       "name": "Ford Motor Company",
       "ev_ebitda": 24.409,
       "ev_revenue": 1.023,
-      "pe": null
+      "pe": null,
+      "as_of": ""
     },
     {
       "ticker": "TM",
       "name": "Toyota Motor Corporation",
       "ev_ebitda": 11.924693348798057,
       "ev_revenue": 1.339419472802161,
-      "pe": 10.097127
+      "pe": 10.097127,
+      "as_of": ""
     },
     {
       "ticker": "STLA",
       "name": "Stellantis N.V.",
       "ev_ebitda": 14.349827276458953,
       "ev_revenue": 0.23037528085657868,
-      "pe": null
+      "pe": null,
+      "as_of": ""
     },
     {
       "ticker": "RIVN",
       "name": "Rivian Automotive, Inc.",
       "ev_ebitda": null,
       "ev_revenue": 2.955,
-      "pe": null
+      "pe": null,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

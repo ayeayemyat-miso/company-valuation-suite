@@ -10,6 +10,7 @@
   "shares": 14532.1828416698,
   "market_cap": 5023339.64288,
   "beta": 1.071,
+  "beta_source": "",
   "week52_low": 243.42,
   "week52_high": 360.83,
   "target_low": 250.0,
@@ -23,6 +24,12 @@
   "short_term_investments": 20417.0,
   "debt": 80111.0,
   "minority_interest": 0.0,
+  "preferred": null,
+  "long_term_investments": 80213.0,
+  "leases_in_debt": null,
+  "dividends": {
+    "2026-11-12": 0.27
+  },
   "balance_sheet_date": "2026-09-30",
   "history": [
     {
@@ -72,35 +79,40 @@
       "name": "Microsoft Corporation",
       "ev_ebitda": 17.185,
       "ev_revenue": 10.203,
-      "pe": 24.354385
+      "pe": 24.354385,
+      "as_of": ""
     },
     {
       "ticker": "GOOGL",
       "name": "Alphabet Inc.",
       "ev_ebitda": 18.889,
       "ev_revenue": 7.439,
-      "pe": 15.295562
+      "pe": 15.295562,
+      "as_of": ""
     },
     {
       "ticker": "META",
       "name": "Meta Platforms, Inc.",
       "ev_ebitda": 16.491,
       "ev_revenue": 7.931,
-      "pe": 25.14125
+      "pe": 25.14125,
+      "as_of": ""
     },
     {
       "ticker": "DELL",
       "name": "Dell Technologies Inc.",
       "ev_ebitda": 11.086,
       "ev_revenue": 1.427,
-      "pe": 15.391756
+      "pe": 15.391756,
+      "as_of": ""
     },
     {
       "ticker": "HPQ",
       "name": "HP Inc.",
       "ev_ebitda": 7.987,
       "ev_revenue": 0.582,
-      "pe": 12.291044
+      "pe": 12.291044,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

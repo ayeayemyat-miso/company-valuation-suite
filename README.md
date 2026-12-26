@@ -21,7 +21,7 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 - **Saved snapshots** of six example companies (Tesla, Apple, Microsoft, CRH, Ryanair, Kerry Group) so the demo works even when Yahoo Finance rate-limits the server.
 - **Driver-based forecast:** revenue growth (consensus for years 1-2, then a fade to terminal growth), EBIT margin path, tax rate, D&A, CapEx and working-capital investment. Each default shows where it came from.
 - **WACC from data:** risk-free rate from FRED (US 10Y Treasury) or the ECB (euro area AAA 10Y), CAPM cost of equity, cost of debt from interest expense / debt, market-value weights.
-- **DCF:** mid-year convention option, perpetuity-growth terminal value, implied exit EV/EBITDA, terminal value share of EV, WACC x growth sensitivity table.
+- **DCF:** mid-year convention option, perpetuity-growth terminal value with the investment that growth needs (g / RONIC), value rolled forward from the balance sheet date to today, long-term investments and preferred stock in the bridge, implied exit EV/EBITDA, terminal value share of EV, WACC x growth sensitivity table.
 - **Reverse DCF:** the revenue growth, final-year EBIT margin or discount rate that the current share price implies (each solved with the other assumptions held fixed), plus a growth x margin grid that shows which combinations justify the price.
 - **Comps:** saved peers for the example companies, or type your own peer tickers for any company; peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
 - **Football field on a per-share basis:** DCF, comps, 52-week range and analyst targets against the current price.
@@ -121,9 +121,9 @@ Refresh the example data: `python -m scripts.build_snapshots`
 
 ## ⚖️ Known limits
 
-- The value is as of the last fiscal year-end, not today. The app also shows an estimate rolled forward at the cost of equity; the difference can exceed 10% when the year-end was almost a year ago.
-- CapEx stays at its 3-year average share of revenue in the terminal year. For companies in a heavy investment phase this lowers the value a lot (Microsoft, Ryanair and Tesla among the examples). When CapEx is far from D&A, the app shows what the value would be with CapEx at 1.1x D&A.
-- Long-term investments, and leases that Yahoo leaves out of total debt, are not in the equity bridge.
+- After the forecast, new investment is assumed to earn exactly the WACC (RONIC = WACC), so growth adds no value. This is cautious for companies with a lasting advantage; the input can be changed, and the app shows the value under other terminal assumptions.
+- The roll-forward to today uses the cost of equity and dividends paid; share buybacks since the balance sheet are not modelled.
+- Long-term investments are added at book value. Leases outside Yahoo's total debt and pension deficits must be entered by hand.
 - A loss-making year pays no tax, and losses are not carried forward against later profits.
 - Peer multiples are trailing, while the company's own figures are for its last fiscal year.
 - Shares are basic (all classes); stock options and unvested awards are not added.

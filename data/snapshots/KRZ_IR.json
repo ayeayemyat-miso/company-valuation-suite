@@ -10,6 +10,7 @@
   "shares": 158.93061164097915,
   "market_cap": 17530.046464,
   "beta": 0.484,
+  "beta_source": "",
   "week52_low": 64.3,
   "week52_high": 111.0,
   "target_low": 93.0,
@@ -23,6 +24,13 @@
   "short_term_investments": 152.6,
   "debt": 2593.1,
   "minority_interest": 1.8,
+  "preferred": null,
+  "long_term_investments": 258.5,
+  "leases_in_debt": 107.0,
+  "dividends": {
+    "2026-04-09": 0.98,
+    "2026-10-08": 0.462
+  },
   "balance_sheet_date": "2025-12-31",
   "history": [
     {
@@ -72,35 +80,40 @@
       "name": "GLANBIA PLC",
       "ev_ebitda": 11.526544369319373,
       "ev_revenue": 1.3705539892121308,
-      "pe": 22.349398
+      "pe": 22.349398,
+      "as_of": ""
     },
     {
       "ticker": "IFF",
       "name": "International Flavors & Fragran",
       "ev_ebitda": 14.098,
       "ev_revenue": 2.425,
-      "pe": 225.17143
+      "pe": 225.17143,
+      "as_of": ""
     },
     {
       "ticker": "GIVN.SW",
       "name": "GIVAUDAN N",
       "ev_ebitda": 27.627,
       "ev_revenue": 5.901,
-      "pe": 41.21714
+      "pe": 41.21714,
+      "as_of": ""
     },
     {
       "ticker": "DSFIR.AS",
       "name": "DSM FIRMENICH AG",
       "ev_ebitda": 23.964,
       "ev_revenue": 3.79,
-      "pe": null
+      "pe": null,
+      "as_of": ""
     },
     {
       "ticker": "TATE.L",
       "name": "TATE & LYLE PLC ORD 29 1/6P",
       "ev_ebitda": 8.941,
       "ev_revenue": 1.721,
-      "pe": 37.73333
+      "pe": 37.73333,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

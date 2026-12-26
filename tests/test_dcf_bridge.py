@@ -71,3 +71,26 @@ def test_fee_businesses_are_not_treated_as_banks():
     assert not is_financial("Financial Services", "Financial Data & Stock Exchanges")
     assert is_financial("Financial Services", "Insurance - Property & Casualty")
     assert is_financial("Financial Services", None)
+
+
+def test_ronic_terminal_value():
+    """NOPAT 100, g 2%, RONIC 8%: a quarter of next year's 102 is reinvested, leaving 76.5."""
+    f = dcf.ronic_terminal_fcf(100, 0.08)
+    assert f(0.02) == pytest.approx(76.5)
+    assert f(0.0) == 100 and f(-0.01) == pytest.approx(99)      # no growth needs no net investment
+    # RONIC = WACC: growth adds no value, so TV = next year's NOPAT / WACC whatever g is
+    for g in (0.0, 0.01, 0.03):
+        r = dcf.dcf_valuation([0], 0.08, g, terminal_fcf=f)
+        assert r.terminal_value == pytest.approx(100 * (1 + g) / 0.08)
+    with pytest.raises(ValueError):
+        dcf.ronic_terminal_fcf(100, 0)
+
+
+def test_roll_forward_and_dividends():
+    from datetime import date
+    start, end = date(2025, 1, 1), date(2026, 1, 1)
+    f, paid = dcf.roll_forward(0.10, start, end, {"2024-12-31": 5, "2025-01-01": 5, "2026-01-01": 2, "2026-01-02": 5})
+    assert f == pytest.approx(1.10, abs=1e-3) and paid == 2      # only ex-dates after the start, up to today
+    r = dcf.dcf_valuation([110], 0.10, 0.0, roll_factor=1.1, dividends_paid=2)
+    assert r.value_at_balance_date == pytest.approx(1100) and r.value_per_share == pytest.approx(1208)
+    assert dcf.roll_forward(0.10, end, start, {}) == (1.0, 0)    # never rolled backwards

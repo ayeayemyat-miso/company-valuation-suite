@@ -17,7 +17,8 @@ RF, ERP, TG = 0.04, 0.055, 0.025        # the risk-free rate comes from the offl
 def company():
     peers = [data.PeerMultiples(f"P{i}", f"P{i}", m, m / 5, 20.0) for i, m in enumerate((8.0, 10.0, 12.0, 14.0, 30.0))]
     return replace(data.load_snapshot("CRH"), ticker="TEST", short_term_investments=2000.0, minority_interest=1500.0,
-                   beta=1.2, peers=peers)
+                   long_term_investments=700.0, preferred=300.0, balance_sheet_date="2025-12-31", as_of="2026-12-26",
+                   dividends={"2025-12-01": 9.0, "2026-06-26": 0.8}, beta=1.2, peers=peers)
 
 
 @pytest.fixture
@@ -50,7 +51,9 @@ def cost_of_capital(c, a):
     return ke, (e * ke + d * a["kd"] * (1 - a["tax"])) / (e + d)
 
 
-def value(c, a, wacc, g=TG, growth=None):
+def value(c, a, wacc, g=TG, growth=None, ronic=None, extra=0.0):
+    """ronic stays at the base-case WACC when the sensitivity table moves the WACC."""
+    ke, base = cost_of_capital(c, a)
     path = [growth] * 5 if growth is not None else [a["g1"], a["g2"]] + [a["g2"] + (TG - a["g2"]) * i / 3 for i in (1, 2, 3)]
     rev, ev = c.latest.revenue, 0.0
     for i, gr in enumerate(path):
@@ -58,8 +61,11 @@ def value(c, a, wacc, g=TG, growth=None):
         fcf = new * (a["margin"] * (1 - a["tax"]) + a["da"] - a["capex"]) - (new - rev) * a["nwc"]
         ev += fcf / (1 + wacc) ** (i + 0.5)
         rev = new
-    ev += fcf * (1 + g) / (wacc - g) / (1 + wacc) ** 4.5
-    return (ev + c.cash + 2000 - c.debt - 1500) / c.shares
+    nopat = rev * a["margin"] * (1 - a["tax"]) * (1 + g)
+    ev += nopat * (1 - g / (ronic or base)) / (wacc - g) / (1 + wacc) ** 4.5
+    at_year_end = (ev + c.cash + 2000 + 700 - c.debt - 1500 - 300 - extra) / c.shares
+    # 360 days from 31 Dec 2025 to 26 Dec 2026; the 0.80 dividend was paid 183 days before the end, the 9.00 one before the start
+    return at_year_end * (1 + ke) ** (360 / 365.25) - 0.8 * (1 + ke) ** (183 / 365.25)
 
 
 def test_main_dcf(page, company):
@@ -70,9 +76,27 @@ def test_main_dcf(page, company):
     assert number(metric(page, "DCF value per share")) == two(v)
     m = by(page.metric, "DCF value per share")
     assert m.delta.startswith(f"{v / company.price - 1:+.1%}")
-    from datetime import date
-    years = (date.fromisoformat(company.as_of) - date.fromisoformat(company.balance_sheet_date)).days / 365.25
-    assert f"**{v * (1 + ke) ** years:,.2f} " in texts(page)
+    assert f"**{v:,.2f}**" in texts(page) and "2026-12-26" in texts(page)
+
+
+def test_return_on_new_investment_and_extra_claims(page, company):
+    a = assumptions(company)
+    _, wacc = cost_of_capital(company, a)
+    by(page.number_input, "Return on new investment").set_value(5.0).run()
+    assert number(metric(page, "DCF value per share")) == two(value(company, a, wacc, ronic=wacc + 0.05))
+    by(page.number_input, "Leases or pension").set_value(1000.0).run()
+    assert number(metric(page, "DCF value per share")) == two(value(company, a, wacc, ronic=wacc + 0.05, extra=1000))
+    by(page.number_input, "Return on new investment").set_value(-9.0).run()
+    assert not page.exception and "must be above terminal growth" in texts(page)
+
+
+def test_terminal_table_first_row_is_the_base_case(page, company):
+    a = assumptions(company)
+    _, wacc = cost_of_capital(company, a)
+    t = table_with(page, "After the forecast")
+    assert t.iloc[0, 2] == pytest.approx(value(company, a, wacc))
+    assert t.iloc[0, 1] == pytest.approx(TG / wacc * 100)
+    assert t.iloc[1, 2] == pytest.approx(value(company, a, wacc, ronic=wacc + 0.05))
 
 
 def table_with(at, text):
@@ -89,7 +113,7 @@ def test_sensitivity_and_football_field(page, company):
     assert list(bars.loc["DCF"])[:2] == pytest.approx([value(company, a, wacc + 0.005, TG - 0.005),
                                                        value(company, a, wacc - 0.005, TG + 0.005)])
     ebitda = company.latest.ebit + company.latest.d_and_a
-    per_share = lambda ev: (ev + company.cash + 2000 - company.debt - 1500) / company.shares
+    per_share = lambda ev: (ev + company.cash + 2000 - company.debt - 1800) / company.shares
     assert list(bars.loc["EV/EBITDA (peers)"])[:2] == pytest.approx([per_share(10 * ebitda), per_share(14 * ebitda)])
 
 
@@ -238,10 +262,3 @@ def test_reset_button_brings_the_defaults_back(page):
     assert box().value == 2.0
     by(page.button, "Reset").click().run()
     assert box().value == 1.2
-
-
-def test_terminal_capex_note_appears_only_when_it_changes_the_value():
-    at = open_page(CV)
-    assert "Terminal CapEx matters" in texts(at)                       # Ryanair: CapEx 1.6x D&A
-    by(at.selectbox, "Example").set_value("AAPL").run()
-    assert not at.exception and "Terminal CapEx matters" not in texts(at)

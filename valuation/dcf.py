@@ -5,7 +5,8 @@ Units: any consistent currency unit (the app uses millions). Rates are decimals 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Sequence
+from datetime import date
+from typing import Callable, Dict, List, Sequence, Tuple
 
 
 def cost_of_equity(risk_free: float, beta: float, equity_risk_premium: float) -> float:
@@ -50,6 +51,30 @@ def gordon_terminal_value(final_fcf: float, rate: float, growth: float) -> float
     return final_fcf * (1 + growth) / (rate - growth)
 
 
+def ronic_terminal_fcf(final_nopat: float, ronic: float) -> Callable[[float], float]:
+    """Free cash flow of year n+1 as a function of perpetuity growth g (McKinsey value driver formula):
+
+        FCF_n+1 = NOPAT_n * (1 + g) * (1 - g / RONIC)
+
+    Growing at g forever needs new investment of g / RONIC of the profit, where RONIC is the after-tax
+    return on that new investment. This replaces the CapEx, D&A and working capital ratios of the forecast
+    years, which may describe an investment boom that cannot last forever. No growth, no net investment."""
+    if ronic <= 0:
+        raise ValueError("Return on new investment must be positive.")
+    return lambda g: final_nopat * (1 + g) * (1 - max(g, 0.0) / ronic)
+
+
+def roll_forward(cost_equity: float, start: date, end: date, dividends: Dict[str, float]) -> Tuple[float, float]:
+    """Move a value per share from the balance sheet date to today: value * factor - paid.
+
+    Shareholders earn the cost of equity in between, and dividends that went ex in between have left
+    the company (each one carried to `end` at the same rate). `dividends`: ISO date -> amount per share."""
+    def factor(d0: date) -> float:
+        return (1 + cost_equity) ** (max((end - d0).days, 0) / 365.25)
+    paid = sum(v * factor(d) for d, v in ((date.fromisoformat(k), v) for k, v in dividends.items()) if start < d <= end)
+    return factor(start), paid
+
+
 @dataclass
 class DCFResult:
     fcfs: List[float]
@@ -60,7 +85,9 @@ class DCFResult:
     pv_terminal_value: float
     enterprise_value: float
     equity_value: float
-    value_per_share: float
+    value_per_share: float               # at the valuation date (after the roll-forward, if any)
+    value_at_balance_date: float
+    terminal_fcf: float                  # cash flow of year n+1
     tv_share_of_ev: float
     implied_exit_multiple: float | None = None  # TV / final-year EBITDA, if EBITDA given
     notes: List[str] = field(default_factory=list)
@@ -70,17 +97,20 @@ def dcf_valuation(fcfs: Sequence[float], rate: float, growth: float, *,
                   cash: float = 0.0, debt: float = 0.0, other_claims: float = 0.0,
                   shares: float = 1.0, mid_year: bool = False,
                   final_ebitda: float | None = None,
-                  terminal_fcf: float | None = None) -> DCFResult:
+                  terminal_fcf: float | Callable[[float], float] | None = None,
+                  roll_factor: float = 1.0, dividends_paid: float = 0.0) -> DCFResult:
     """Enterprise value from explicit FCFs plus a perpetuity-growth terminal value,
     then bridge to equity value and value per share.
 
     equity = EV + cash - debt - other_claims (minority interest, preferred, ...).
     The perpetuity-growth terminal value is discounted with the final year's discount
     factor. terminal_fcf is the cash flow of year n+1; when it is not given it is taken as
-    FCF_n * (1 + g). Pass it when growth in year n differs from g, because working capital
+    FCF_n * (1 + g). It can be a function of g, so that a sensitivity to g also changes the
+    reinvestment that growth needs. Pass it when growth in year n differs from g, because working capital
     tied up by fast growth in year n would otherwise be assumed to continue forever.
     With the mid-year convention cash flows arrive mid-year, so the Gordon value
     of the flows from year n+1 sits at n - 0.5 and uses that same factor.
+    roll_factor and dividends_paid (from roll_forward) move the value per share to today.
     """
     fcfs = list(fcfs)
     n = len(fcfs)
@@ -92,7 +122,10 @@ def dcf_valuation(fcfs: Sequence[float], rate: float, growth: float, *,
     pv = [f * d for f, d in zip(fcfs, dfs)]
     if terminal_fcf is None:
         tv = gordon_terminal_value(fcfs[-1], rate, growth)
+        terminal_fcf = fcfs[-1] * (1 + growth)
     else:
+        if callable(terminal_fcf):
+            terminal_fcf = terminal_fcf(growth)
         if rate <= growth:
             raise ValueError("Discount rate must be greater than the perpetuity growth rate.")
         tv = terminal_fcf / (rate - growth)
@@ -105,7 +138,8 @@ def dcf_valuation(fcfs: Sequence[float], rate: float, growth: float, *,
     return DCFResult(
         fcfs=fcfs, discount_factors=dfs, pv_fcfs=pv, sum_pv_fcf=sum(pv),
         terminal_value=tv, pv_terminal_value=pv_tv, enterprise_value=ev,
-        equity_value=equity, value_per_share=equity / shares,
+        equity_value=equity, value_per_share=equity / shares * roll_factor - dividends_paid,
+        value_at_balance_date=equity / shares, terminal_fcf=terminal_fcf,
         tv_share_of_ev=pv_tv / ev if ev else float("nan"),
         implied_exit_multiple=exit_multiple,
     )

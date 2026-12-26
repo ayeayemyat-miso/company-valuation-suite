@@ -10,6 +10,7 @@
   "shares": 1035.8478282955812,
   "market_cap": 27895.382016,
   "beta": 0.869,
+  "beta_source": "",
   "week52_low": 21.12,
   "week52_high": 30.02,
   "target_low": 25.0,
@@ -23,6 +24,12 @@
   "short_term_investments": 812.4,
   "debt": 1491.5,
   "minority_interest": 0.0,
+  "preferred": null,
+  "long_term_investments": null,
+  "leases_in_debt": 144.9,
+  "dividends": {
+    "2026-08-06": 0.195
+  },
   "balance_sheet_date": "2026-03-31",
   "history": [
     {
@@ -72,35 +79,40 @@
       "name": "EASYJET PLC ORD 27 2/7P",
       "ev_ebitda": 12.796,
       "ev_revenue": 0.462,
-      "pe": 231.93333
+      "pe": 231.93333,
+      "as_of": ""
     },
     {
       "ticker": "WIZZ.L",
       "name": "WIZZ AIR HOLDINGS PLC ORD GBP0.",
       "ev_ebitda": 20.515274285885052,
       "ev_revenue": 1.068604637184181,
-      "pe": null
+      "pe": null,
+      "as_of": ""
     },
     {
       "ticker": "IAG.L",
       "name": "INTERNATIONAL CONSOLIDATED AIRL",
       "ev_ebitda": 4.739832519297617,
       "ev_revenue": 0.8463435221065922,
-      "pe": 8.298215
+      "pe": 8.298215,
+      "as_of": ""
     },
     {
       "ticker": "LHA.DE",
       "name": "DEUTSCHE LUFTHANSA AG         V",
       "ev_ebitda": 5.159,
       "ev_revenue": 0.396,
-      "pe": 11.165
+      "pe": 11.165,
+      "as_of": ""
     },
     {
       "ticker": "AF.PA",
       "name": "AIR FRANCE -KLM",
       "ev_ebitda": 4.063,
       "ev_revenue": 0.446,
-      "pe": 3.449679
+      "pe": 3.449679,
+      "as_of": ""
     }
   ],
   "as_of": "2026-12-26",

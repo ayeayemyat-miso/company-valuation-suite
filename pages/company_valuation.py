@@ -198,8 +198,27 @@ with a3:
     beta = st.number_input("Equity beta", value=round(dflt.beta, 2), step=0.05, key=k + "beta")
     erp = pct_input("Equity risk premium %", dflt.erp, k + "erp", step=0.25)
     kd = pct_input("Pre-tax cost of debt %", dflt.cost_of_debt, k + "kd", step=0.1)
+    ronic_spread = pct_input(
+        "Return on new investment above WACC, after year 5 (points)", 0.0, k + "ronic", step=0.5, min_value=-10.0,
+        max_value=50.0, help="How profitable is each new investment once the forecast ends? 0 = it earns exactly the "
+                             "WACC, so growth adds no value (the cautious textbook choice). A company with a lasting "
+                             "advantage can earn more.")
     mid_year = st.toggle("Mid-year convention", value=True, key=k + "mid",
                          help="Cash arrives on average in the middle of each year, not at year end.")
+
+with st.expander("Items between enterprise value and equity value"):
+    e1, e2 = st.columns(2)
+    lt_inv = e1.number_input(f"Long-term investments ({ccy} m)", value=float(round(cd.long_term_investments or 0, 1)),
+                             min_value=0.0, step=100.0, key=k + "lti",
+                             help="Securities, associates and joint ventures. Their income is not in EBIT, so they are "
+                                  "added here, at book value. Market value can be very different.")
+    extra_claims = e2.number_input(
+        f"Leases or pension deficits not in total debt ({ccy} m)", value=0.0, min_value=0.0, step=100.0, key=k + "claims",
+        help="Take these from the annual report: Yahoo does not provide them reliably.")
+    st.caption((f"Yahoo's total debt includes {fmt(cd.leases_in_debt)}m of lease liabilities; some companies have more in "
+                "other lines." if cd.leases_in_debt else "Yahoo shows no lease liabilities in this company's total debt. "
+                "If the annual report has them, enter them here.")
+               + " 0 for long-term investments can also mean that Yahoo does not report them.")
 
 with st.expander("Where do these defaults come from?"):
     for label, key in [("Growth", "growth"), ("EBIT margin", "margin"), ("Tax rate", "tax"),
@@ -222,6 +241,7 @@ fcfs = [r.fcf for r in fc]
 cash = (cd.cash or 0) + (cd.short_term_investments or 0)
 debt = cd.debt or 0
 mi = cd.minority_interest or 0
+pref = cd.preferred or 0
 shares = cd.shares or 0
 equity_mv = cd.market_cap or (cd.price or 0) * shares
 capital = equity_mv + debt
@@ -231,7 +251,17 @@ try:
 except ValueError:
     w = ke
 
-bridge = dict(cash=cash, debt=debt, other_claims=mi, shares=shares) if shares > 0 else None
+ronic = w + ronic_spread
+start, today = (date.fromisoformat(x) if x else None for x in (cd.balance_sheet_date, cd.as_of))
+roll, paid = dcf.roll_forward(ke, start, today, cd.dividends or {}) if start and today else (1.0, 0.0)
+if shares > 0:
+    # The DCF bridge. Everything that values the company with the DCF uses `model`, so no part can differ.
+    bridge = dict(cash=cash + lt_inv, debt=debt, other_claims=mi + pref + extra_claims, shares=shares,
+                  mid_year=mid_year, roll_factor=roll, dividends_paid=paid)
+    # Peers' EV in Yahoo's multiples still contains their long-term investments, so these are not added again.
+    comps_bridge = dict(cash=cash, debt=debt, other_claims=mi + pref, shares=shares)
+else:
+    bridge = None
 
 st.header("② Discounted cash flow")
 st.markdown(
@@ -258,7 +288,13 @@ if w <= tg:
     st.dataframe(table.style.format("{:,.1f}"), width="stretch")
     st.stop()
 
-res = dcf.dcf_valuation(fcfs, w, tg, mid_year=mid_year, final_ebitda=fc[-1].ebitda, **bridge)
+if ronic <= max(tg, 0):
+    st.error(f"The return on new investment ({ronic:.2%}) must be above terminal growth ({tg:.2%}): otherwise growth would "
+             "need more than the whole profit. Raise the points above WACC.")
+    st.stop()
+
+model = dict(bridge, terminal_fcf=dcf.ronic_terminal_fcf(fc[-1].nopat, ronic))
+res = dcf.dcf_valuation(fcfs, w, tg, final_ebitda=fc[-1].ebitda, **model)
 saved_peers = ", ".join(p.ticker for p in cd.peers) or ", ".join(
     p.ticker for p in getattr(data.load_snapshot(cd.ticker), "peers", []))
 table.loc["Discount factor"] = res.discount_factors
@@ -276,39 +312,47 @@ with b1:
 | Bridge | {ccy} m |
 |---|---:|
 | Sum of PV of FCF, {fc[0].year}-{fc[-1].year} | {res.sum_pv_fcf:,.0f} |
-| Terminal value = FCF{fc[-1].year} × (1 + g) / (WACC − g) = {fcfs[-1]:,.0f} × {1 + tg:.4f} / ({w:.4f} − {tg:.4f}) | {res.terminal_value:,.0f} |
+| FCF {fc[-1].year + 1} = NOPAT × (1 + g) × (1 − g / RONIC) = {fc[-1].nopat:,.0f} × {1 + tg:.4f} × (1 − {tg:.4f} / {ronic:.4f}) | {res.terminal_fcf:,.0f} |
+| Terminal value = FCF {fc[-1].year + 1} / (WACC − g) = {res.terminal_fcf:,.0f} / ({w:.4f} − {tg:.4f}) | {res.terminal_value:,.0f} |
 | PV of terminal value | {res.pv_terminal_value:,.0f} |
 | **Enterprise value** | **{res.enterprise_value:,.0f}** |
 | + Cash and short-term investments | {cash:,.0f} |
+| + Long-term investments (book value) | {lt_inv:,.0f} |
 | − Total debt | {debt:,.0f} |
-| − Minority interest | {mi:,.0f} |
-| **Equity value** | **{res.equity_value:,.0f}** |
+| − Minority interest and preferred stock | {mi + pref:,.0f} |
+| − Leases and pensions entered above | {extra_claims:,.0f} |
+| **Equity value** at {cd.balance_sheet_date} | **{res.equity_value:,.0f}** |
 | ÷ Shares outstanding (m) | {shares:,.1f} |
+| Value per share at {cd.balance_sheet_date} ({ccy}) | {res.value_at_balance_date:,.2f} |
+| × (1 + cost of equity) ^ {years_since(cd.balance_sheet_date, cd.as_of):.2f} years | × {roll:.4f} |
+| − Dividends per share since then ({ccy}) | {paid:,.2f} |
+| **Value per share at {cd.as_of}** ({ccy}) | **{res.value_per_share:,.2f}** |
 """)
+    st.caption("RONIC = after-tax return on new investment. Growing forever needs new investment, and g / RONIC is the share "
+               "of profit it takes.")
 with b2:
     st.metric(f"DCF value per share ({ccy})", f"{res.value_per_share:,.2f}",
               f"{upside:+.1%} vs price {cd.price:,.2f}" if upside is not None else None)
-    years_ago = years_since(cd.balance_sheet_date, cd.as_of)
-    st.caption(f"Value at the last fiscal year-end ({cd.balance_sheet_date}), not at today's date."
-               + (f" Rolled forward at the cost of equity to {cd.as_of} it would be about "
-                  f"**{res.value_per_share * (1 + ke) ** years_ago:,.2f} {ccy}** "
-                  f"({(1 + ke) ** years_ago - 1:+.1%}), before any dividends paid since then."
-                  if years_ago and res.value_per_share > 0 else ""))
+    st.caption(f"Value at {cd.as_of}, the date of the share price. The balance sheet is from {cd.balance_sheet_date}, so "
+               "the value earns the cost of equity since then, less dividends paid."
+               + (" Dividends could not be loaded, so none are deducted." if cd.dividends is None else ""))
     st.metric("Terminal value share of EV", f"{res.tv_share_of_ev:.0%}")
     if res.implied_exit_multiple:
         st.metric(f"Implied exit EV/EBITDA ({fc[-1].year})", f"{res.implied_exit_multiple:.1f}x",
                   help="Terminal value at the end of the final year divided by final-year EBITDA. Compare with peer multiples below.")
 
-# CapEx far from D&A in the terminal year means heavy investment (or none) forever: show what that is worth.
-if da > 0 and capex > 0 and not 0.9 <= capex / da <= 1.5:
-    alt = drivers.terminal_year_fcf(fc[-1], dataclasses.replace(d, capex_pct_revenue=1.1 * da), tg)
-    alt_v = dcf.dcf_valuation(fcfs, w, tg, mid_year=mid_year, terminal_fcf=alt, **bridge).value_per_share
-    if abs(alt_v - res.value_per_share) > 0.1 * abs(res.value_per_share):
-        st.info(f"**Terminal CapEx matters here.** The model keeps CapEx at {capex:.1%} of revenue forever, against D&A of "
-                f"{da:.1%} ({capex / da:.1f}x). If CapEx settled at 1.1x D&A after {fc[-1].year} (an illustration, with growth "
-                f"unchanged), the value would be **{alt_v:,.2f} {ccy}** per share instead of {res.value_per_share:,.2f}."
-                + (" D&A can include amortisation of acquired intangibles, which needs no CapEx, so the lower CapEx may be "
-                   "right." if capex < da else ""))
+with st.expander("How much does the terminal assumption matter?"):
+    last = fc[-1]
+    options = [("Return on new investment = WACC (growth adds no value)", dcf.ronic_terminal_fcf(last.nopat, w)),
+               ("Return on new investment = WACC + 5 points", dcf.ronic_terminal_fcf(last.nopat, w + 0.05)),
+               (f"CapEx, D&A and working capital stay at their {last.year} shares of revenue",
+                lambda g: drivers.terminal_year_fcf(last, d, g))]
+    st.dataframe(pd.DataFrame([{
+        "After the forecast": name, f"Net investment, % of {last.year + 1} NOPAT": (1 - f(tg) / (last.nopat * (1 + tg))) * 100,
+        f"Value per share ({ccy})": dcf.dcf_valuation(fcfs, w, tg, **{**model, "terminal_fcf": f}).value_per_share}
+        for name, f in options] if last.nopat > 0 else []).style.format(precision=2), width="stretch", hide_index=True)
+    st.caption("The last row carries today's investment level on forever. That is too low a value for a company in an "
+               "investment boom, and too high for one whose CapEx is far below what its growth needs.")
 
 peer_text = st.text_input(
     "Peer companies (Yahoo Finance tickers, separated by commas)", value=saved_peers, key=k + "peers",
@@ -319,7 +363,7 @@ with st.spinner("Loading peers…"):
 if failed_peers:
     st.warning("No multiples found for: " + ", ".join(failed_peers))
 
-for wmsg in (checks.assumption_warnings(w, tg, res.tv_share_of_ev, fcfs)
+for wmsg in (checks.assumption_warnings(w, tg, res.tv_share_of_ev, fcfs + [res.terminal_fcf])
              + checks.plausibility_warnings(res.value_per_share, cd.price, res.implied_exit_multiple,
                                             [p.ev_ebitda for p in peers])):
     st.warning("⚠️ " + wmsg)
@@ -328,10 +372,10 @@ for wmsg in (checks.assumption_warnings(w, tg, res.tv_share_of_ev, fcfs)
 st.subheader("Sensitivity: value per share")
 rates = dcf.centred_steps(w, 0.0025)
 growths = dcf.centred_steps(tg, 0.0025)
-grid = dcf.sensitivity_grid(fcfs, rates, growths, mid_year=mid_year, **bridge)
+grid = dcf.sensitivity_grid(fcfs, rates, growths, **model)
 sens = pd.DataFrame(grid, index=[f"WACC {r:.2%}" for r in rates], columns=[f"g {g:.2%}" for g in growths])
 st.dataframe(sens.style.format("{:,.2f}", na_rep="n/a"), width="stretch")
-st.caption("Rows: WACC. Columns: perpetuity growth. The centre cell is the base case.")
+st.caption("Rows: WACC. Columns: perpetuity growth (more growth also needs more investment). The centre cell is the base case.")
 
 # ------------------------------------------------------------------ 3. reverse DCF
 st.header("③ Reverse DCF: what does the share price imply?")
@@ -340,7 +384,7 @@ if not cd.price:
 else:
     inp = reverse.ValuationInputs(
         base_revenue=latest.revenue, base_year=latest.year, drivers=d, rate=w, terminal_growth=tg,
-        cash=cash, debt=debt, other_claims=mi, shares=shares, mid_year=mid_year)
+        ronic=ronic, **bridge)
     st.markdown(f"Instead of asking what the share is worth, ask what the market must believe to pay "
                 f"**{cd.price:,.2f} {ccy}**. Each answer solves for one input and keeps every other "
                 f"assumption above unchanged.")
@@ -394,8 +438,8 @@ st.header("④ Comparable companies and football field")
 ebitda_ltm = (latest.ebit or 0) + (latest.d_and_a or 0)
 bars = []
 if w - 0.005 > tg + 0.005:
-    dcf_lo = dcf.dcf_valuation(fcfs, w + 0.005, tg - 0.005, mid_year=mid_year, **bridge).value_per_share
-    dcf_hi = dcf.dcf_valuation(fcfs, w - 0.005, tg + 0.005, mid_year=mid_year, **bridge).value_per_share
+    dcf_lo = dcf.dcf_valuation(fcfs, w + 0.005, tg - 0.005, **model).value_per_share
+    dcf_hi = dcf.dcf_valuation(fcfs, w - 0.005, tg + 0.005, **model).value_per_share
     bars.append(comps.Bar("DCF", min(dcf_lo, dcf_hi), max(dcf_lo, dcf_hi), "WACC ±0.5%, terminal growth ±0.5%"))
 else:
     st.warning("⚠️ WACC and terminal growth are within 1 percentage point, so no reliable DCF range can be shown.")
@@ -414,7 +458,7 @@ if peers:
     for name, attr, metric, mname in [("EV/EBITDA", "ev_ebitda", ebitda_ltm, f"EBITDA {latest.year}"),
                                       ("EV/Revenue", "ev_revenue", latest.revenue, f"revenue {latest.year}")]:
         s = comps.multiple_stats(name, [getattr(p, attr) for p in peers])
-        bar = comps.implied_bar(s, metric, mname, **bridge) if s else None
+        bar = comps.implied_bar(s, metric, mname, **comps_bridge) if s else None
         if bar:
             bars.append(bar)
 else:

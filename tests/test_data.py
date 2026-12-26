@@ -268,3 +268,33 @@ def test_peer_uses_dated_multiples_when_blocked(blocked):
     blocked()
     p = data.fetch_peer("test")
     assert (p.ev_revenue, p.ev_ebitda, p.as_of) == (2.6, None, "2025-12-31")
+
+
+def test_bridge_items_and_dividends(fake):
+    """Investments: the total when Yahoo gives one, otherwise its parts. Dividends in pence, after the year-end only."""
+    extra = frame({"Preferred Stock": [10e6, 0], "Capital Lease Obligations": [60e6, 50e6],
+                   "Investmentin Financial Assets": [70e6, 1e6], "Long Term Equity Investment": [30e6, 1e6]})
+    sheet = pd.concat([FakeTicker.balance_sheet, extra])
+    days = pd.to_datetime(["2025-06-01", "2026-03-01", "2026-04-01"])
+    prices = lambda self, **kw: pd.DataFrame({"Close": [1.0] * 3, "Dividends": [30.0, 40.0, 0.0]}, index=days)
+    fake(info={**BASE, "currency": "GBp", "financialCurrency": "GBP", "currentPrice": 5000.0}, balance_sheet=sheet,
+         history=prices)
+    cd = data.fetch_live("test")
+    assert (cd.preferred, cd.leases_in_debt, cd.long_term_investments) == (10, 60, 100)
+    assert cd.dividends == {"2026-03-01": 0.4}
+    fake(info=BASE, balance_sheet=pd.concat([sheet, frame({"Investments And Advances": [90e6, 0]})]))
+    cd = data.fetch_live("test")
+    assert cd.long_term_investments == 90 and cd.dividends is None
+
+
+def test_ecb_is_asked_twice(monkeypatch):
+    calls = []
+
+    def flaky(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise OSError("reset")
+        return "TIME_PERIOD,OBS_VALUE\n2026-01-02,3.1\n"
+    monkeypatch.setattr(market, "_get", flaky)
+    monkeypatch.setattr(market.time, "sleep", lambda s: None)
+    assert market.fetch_risk_free("EUR").rate == pytest.approx(0.031) and len(calls) == 2
