@@ -25,6 +25,7 @@ The calculation engine is separate from the UI and covered by unit tests, includ
 - **Reverse DCF:** the revenue growth, final-year EBIT margin or discount rate that the current share price implies (each solved with the other assumptions held fixed), plus a growth x margin grid that shows which combinations justify the price.
 - **Comps:** saved peers for the example companies, or type your own peer tickers for any company; peer EV/EBITDA and EV/Revenue; ranges use the 25th-75th percentile so a single outlier cannot stretch them.
 - **Football field on a per-share basis:** DCF, comps, 52-week range and analyst targets against the current price.
+- **Excel export:** one click gives the whole model as an .xlsx with working formulas (inputs, forecast, WACC, terminal value, bridge, sensitivity, comps, football field). Change an input in Excel and the value updates; a status cell shows whether the file still matches the app.
 - **Guardrails:** warnings for growth above GDP or WACC, a terminal value above 75% of EV, non-positive final FCF, a terminal value that is far from peer multiples, a result far from the share price, and banks/insurers (the DCF is hidden unless you ask for it, because an FCFF DCF is not appropriate).
 - Currency handling: values are shown in the trading currency; statements in another currency are converted at spot FX.
 
@@ -105,12 +106,12 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`tests/test_dcf_tesla_excel.py` checks the engine against the reference Excel model: unlevered FCF for each year, value per share ($132.86) and 16 cells of the WACC x growth data table.
+`tests/test_excel_export.py` recalculates every formula of the exported workbook and compares it with the engine, before and after changing its inputs. `tests/test_dcf_tesla_excel.py` checks the engine against the reference Excel model: unlevered FCF for each year, value per share ($132.86) and 16 cells of the WACC x growth data table.
 
 ## 🗂️ Project structure
 
 ```
-valuation/            calculation engine (no Streamlit): dcf, drivers, reverse, comps, defaults, checks, data, market, case_study
+valuation/            calculation engine (no Streamlit): dcf, drivers, reverse, comps, defaults, checks, data, quote_fallback, market, excel_export, case_study
 pages/                Streamlit pages (company_valuation.py is the main tool)
 tests/                unit tests
 scripts/              build_snapshots.py refreshes the saved example data

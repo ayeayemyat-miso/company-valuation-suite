@@ -11,7 +11,7 @@ import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from valuation import checks, comps, data, dcf, defaults, drivers, market, reverse  # noqa: E402
+from valuation import checks, comps, data, dcf, defaults, drivers, excel_export, market, reverse  # noqa: E402
 from shared_utils import keep_inputs  # noqa: E402
 
 st.set_page_config(page_title="Company Valuation", page_icon="🏦", layout="wide")
@@ -487,6 +487,22 @@ st.dataframe(pd.DataFrame([{"Method": b.label, f"Low ({ccy})": b.low, f"High ({c
                            for b in bars]).style.format({f"Low ({ccy})": "{:,.2f}", f"High ({ccy})": "{:,.2f}"}),
              width="stretch", hide_index=True)
 
+# ------------------------------------------------------------------ 5. Excel
+st.header("⑤ Take the model to Excel")
+st.markdown("The workbook holds your assumptions, the forecast, WACC, terminal value, bridge, sensitivity table and comps as "
+            "**working formulas**. Change a blue number on the Inputs sheet and the value per share updates.")
+try:
+    workbook = excel_export.build_workbook(cd, excel_export.ModelInputs(
+        growth_y1=g1, growth_y2=g2, terminal_growth=tg, margin_start=m_start, margin_end=m_end, tax_rate=tax, da_pct=da,
+        capex_pct=capex, nwc_pct_change=nwc, risk_free=rf_v, beta=beta, erp=erp, cost_of_debt=kd, ronic_spread=ronic_spread,
+        mid_year=mid_year, long_term_investments=lt_inv, extra_claims=extra_claims,
+        risk_free_source=f"{rf.source} {rf.date}".strip() if rf_v == round(rf.rate, 4) else "Entered by the user"),
+        peers, res.value_per_share)
+    st.download_button("⬇️ Download the Excel model", workbook, type="primary",
+                       file_name=f"{cd.ticker}_valuation_{cd.as_of}.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+except Exception as e:  # the page itself must keep working
+    st.warning(f"The Excel file could not be made for this company ({type(e).__name__}).")
 st.download_button("⬇️ Download forecast (CSV)", table.to_csv().encode("utf-8"),
                    file_name=f"{cd.ticker}_dcf_forecast.csv", mime="text/csv")
 st.caption("Educational tool. Data from public sources may contain errors; not investment advice.")
